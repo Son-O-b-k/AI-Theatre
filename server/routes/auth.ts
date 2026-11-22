@@ -20,6 +20,7 @@ import {
   type Account,
 } from '../accounts'
 import { effectiveBrand } from '../brand'
+import { deleteAccount } from '../delete-account'
 import { templates } from '../email'
 import { completeLogin, ssoFor, startLogin } from '../sso'
 import { PiApiError } from '../pi/api'
@@ -97,6 +98,14 @@ export function authRoutes({ db, billing, mailer, pi }: Deps) {
   app.post('/logout', async (c) => {
     const token = getCookie(c, SESSION_COOKIE)
     if (token) await endSession(db, token)
+    deleteCookie(c, SESSION_COOKIE, { path: '/', ...(inSandbox() ? { sameSite: 'None' as const, secure: true, partitioned: true } : {}) })
+    return c.body(null, 204)
+  })
+
+  // Deleting the account (server/delete-account.ts). The person types DELETE to confirm.
+  app.delete('/account', signedIn, async (c) => {
+    z.object({ confirm: z.literal('DELETE', { message: 'Type DELETE to confirm.' }) }).parse(await c.req.json())
+    await deleteAccount(db, c.var.account.userId)
     deleteCookie(c, SESSION_COOKIE, { path: '/', ...(inSandbox() ? { sameSite: 'None' as const, secure: true, partitioned: true } : {}) })
     return c.body(null, 204)
   })

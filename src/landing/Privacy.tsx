@@ -83,7 +83,8 @@ export function Privacy() {
         </Section>
 
         <Section title="Your choices">
-          You can delete lessons and AI keys in the app at any time. To get a copy of your data or delete your account, write to{' '}
+          You can delete lessons and AI keys in the app at any time, and delete your whole account under Workspace → Account. That removes
+          everything above except payment records, which are kept without anything that says who made them. To get a copy of your data, write to{' '}
           <a className="text-accent underline" href={`mailto:${CONTACT}`}>
             {CONTACT}
           </a>{' '}

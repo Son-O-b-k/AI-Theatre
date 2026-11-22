@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict'
+import { mkdtemp } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
-import { piSignIn, signIn, type Account } from '../accounts'
+import { accountForSession, createSession, piSignIn, signIn, type Account } from '../accounts'
 import { setManualPlan } from '../admin'
 import { DevBillingProvider } from '../billing/providers/dev'
 import { Billing } from '../billing/service'
 import type { Db } from '../db'
+import { deleteAccount } from '../delete-account'
+import { shareProject } from '../shares'
+import * as store from '../store'
+import { addWorkspaceProvider } from '../workspace-providers'
 import { freshDb } from '../test-db'
 import type { PiApi, PiPayment } from './api'
 import { approvePayment, completePayment, grantPlan, resumePayment } from './payments'
@@ -63,6 +70,7 @@ describe('Pi', () => {
   let ada: Account
 
   beforeEach(async () => {
+    process.env.DATA_DIR = await mkdtemp(join(tmpdir(), 'pi-'))
     db = await freshDb()
     billing = new Billing(db, new DevBillingProvider())
     pi = fakePi()
@@ -155,5 +163,29 @@ describe('Pi', () => {
     const until = await grantPlan(db, ada.workspaceId, 'pro', 'month', at)
     assert.equal((await billing.entitlements(ada.workspaceId, new Date(Date.parse(until) - DAY))).plan, 'pro')
     assert.equal((await billing.entitlements(ada.workspaceId, new Date(Date.parse(until) + 1000))).plan, 'free')
+  })
+
+  test('deleting the account removes everything about the person, and keeps only anonymous payment records', async () => {
+    await pay('p1', 15, 'creator', 'month')
+    const project = { id: 'p1', name: 'Tides', createdAt: '', updatedAt: '', outputs: [] }
+    await store.writeProject(ada.workspaceId, 'p1', project)
+    await shareProject(db, ada, 'p1')
+    await addWorkspaceProvider(db, ada.workspaceId, { label: 'Mine', kind: 'openai', apiKey: 'sk-mine', models: ['m'] })
+    const { token } = await createSession(db, ada.userId)
+
+    await deleteAccount(db, ada.userId)
+
+    assert.equal(await accountForSession(db, token), null, 'signed out everywhere')
+    assert.equal(await store.readProject(ada.workspaceId, 'p1'), null, 'lessons gone')
+    for (const table of ['shares', 'workspace_providers', 'subscriptions', 'members', 'usage']) {
+      assert.equal((await db.all(`SELECT 1 FROM ${table} WHERE workspace_id = ?`, ada.workspaceId)).length, 0, table)
+    }
+    const user = await db.get<{ pi_uid: string | null; pi_username: string | null }>('SELECT pi_uid, pi_username FROM users WHERE id = ?', ada.userId)
+    assert.deepEqual({ ...user }, { pi_uid: null, pi_username: null }, 'no Pi identity left')
+    assert.equal((await db.all('SELECT 1 FROM pi_payments WHERE id = ?', 'p1')).length, 1, 'the payment record stays')
+
+    const fresh = await piSignIn(db, { uid: 'uid-ada', username: 'ada' })
+    assert.notEqual(fresh.userId, ada.userId, 'signing in again starts a new account')
+    assert.equal((await billing.summary(fresh.workspaceId)).plan, 'free')
   })
 })

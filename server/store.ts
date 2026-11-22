@@ -65,6 +65,11 @@ export async function deleteProject(workspace: string, id: string): Promise<void
   await rm(assetsDir(workspace, id), { recursive: true, force: true })
 }
 
+/** Every file of a workspace: lessons, recordings, exports, its logo. For deleting an account. */
+export async function deleteWorkspaceFiles(workspace: string): Promise<void> {
+  await rm(workspaceDir(workspace), { recursive: true, force: true })
+}
+
 export async function writeAsset(workspace: string, projectId: string, name: string, data: ArrayBuffer): Promise<void> {
   const file = assetFile(workspace, projectId, name)
   await mkdir(assetsDir(workspace, projectId), { recursive: true })
