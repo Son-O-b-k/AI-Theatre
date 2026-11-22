@@ -1,4 +1,4 @@
-import { Check, ExternalLink, Loader2, Plug, Search, Trash2 } from 'lucide-react'
+import { Check, Loader2, Plug, Search, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { PLANS, type PlanId } from '../../../shared/plans'
 import type { NewWorkspaceProvider, WorkspaceProvider } from '../../../shared/protocol'
@@ -199,11 +199,7 @@ function AddProvider({ onAdded }: { onAdded(): Promise<void> }) {
           <label className="grid gap-1 text-sm">
             <span className="flex items-center justify-between text-dim">
               API key {!preset.needsKey && '(if your server needs one)'}
-              {preset.keyPage && (
-                <a href={preset.keyPage} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-accent hover:underline">
-                  Get a key <ExternalLink className="size-3" />
-                </a>
-              )}
+              {preset.keyPage && <span className="text-xs text-faint">From {new URL(preset.keyPage).hostname}</span>}
             </span>
             <input
               className={field}

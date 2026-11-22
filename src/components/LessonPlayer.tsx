@@ -4,7 +4,6 @@ import {
   Captions,
   FileJson,
   Film,
-  GraduationCap,
   Image,
   Maximize,
   Minimize,
@@ -510,9 +509,6 @@ export function LessonPlayer(props: Props) {
             </MenuItem>
             <MenuItem icon={Film} disabled={!ready} onSelect={() => props.onExport('mp4')} hint="MP4">
               Video
-            </MenuItem>
-            <MenuItem icon={GraduationCap} disabled={!ready} onSelect={() => props.onExport('scorm')} hint="SCORM">
-              Course for your LMS
             </MenuItem>
             <MenuItem icon={Package} disabled={!projectId} onSelect={props.onExportProject} hint="JSON">
               Whole project

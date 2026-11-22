@@ -6,8 +6,6 @@ import { cx } from '../components/ui/cx'
 import { ExamplePlayer } from './ExamplePlayer'
 
 const APP = '/app'
-/** Where Teams enquiries go. The .example address is a placeholder: set the real one before launch. */
-const SALES = 'mailto:sales@aitheatre.example'
 
 const STEPS = [
   {
@@ -43,7 +41,7 @@ const FEATURES = [
   ['Drawn, not stock', 'Every lesson is a set of clean diagrams made for your question, sharp at any size.'],
   ['A voice that sounds human', 'Natural narration, recorded line by line and kept in step with the animation.'],
   ['Edit like a document', 'Change a sentence and the timing follows. Fine-tune any keyframe if you want to.'],
-  ['Your choice of AI model', 'Works with OpenAI, Anthropic, or an open model on your own server.'],
+  ['Bring your own AI key', 'Use ours, or add your own key from OpenAI, Anthropic, Gemini and more. Lessons on your key don’t use your plan.'],
 ] as const
 
 /** The pricing cards, from the plan catalog the app and server also use. */
@@ -51,7 +49,6 @@ const CARDS: (Plan & { cta: string; featured?: boolean })[] = [
   { ...PLANS.free, cta: 'Start free' },
   { ...PLANS.creator, cta: 'Start free', featured: true },
   { ...PLANS.pro, cta: 'Start free' },
-  { ...PLANS.teams, cta: 'Contact us' },
 ]
 
 const FAQ = [
@@ -61,14 +58,15 @@ const FAQ = [
   ],
   [
     'Which languages does it speak?',
-    'Every plan narrates in English with natural voices. Pro and Teams write and narrate lessons in 15 more languages, including French, Spanish, Arabic, Swahili and Chinese.',
+    'Every plan narrates in English with natural voices. Pro writes and narrates lessons in 15 more languages, including French, Spanish, Arabic, Swahili and Chinese.',
   ],
   [
     'How do I share or reuse a lesson?',
-    'Share a link or embed it on your website (Creator and up), download it as an MP4 video with captions, or, on Teams, export it as a SCORM course for your learning system.',
+    'Share a link or embed it on your website (Creator and up), or download it as an MP4 video with captions.',
   ],
   ['Who owns the lessons I make?', 'You do. You can export any lesson, as a video or as a project file, at any time.'],
-  ['Can I use my own AI model?', 'Yes. It works with OpenAI-compatible APIs, Anthropic, and Ollama, including models running on your own servers.'],
+  ['Can I use my own AI model?', 'Yes. Add a key from OpenAI, Anthropic, Gemini, OpenRouter or Groq, or your own Ollama server. Lessons on it don’t use your plan’s lessons.'],
+  ['How do I pay?', 'In Pi, inside Pi Browser. A payment adds a month or a year to your plan; nothing renews by itself.'],
 ] as const
 
 export function Landing() {
@@ -108,8 +106,8 @@ export function Landing() {
           </dl>
         </Section>
 
-        <Section id="pricing" number="3" title="Pricing" aside="Early access pricing. Yearly plans include 2 months free.">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Section id="pricing" number="3" title="Pricing" aside="Paid in Pi. Yearly plans include 2 months free. Nothing renews by itself.">
+          <div className="grid gap-4 sm:grid-cols-3">
             {CARDS.map((plan) => (
               <PlanCard key={plan.id} plan={plan} />
             ))}
@@ -227,7 +225,7 @@ function PlanCard({ plan }: { plan: (typeof CARDS)[number] }) {
       </div>
       <p className="mt-1 text-sm text-dim">{plan.blurb}</p>
       <p className="mt-6">
-        {/* Paid in Pi at a fixed price (shared/plans.ts); Free costs nothing; Teams is by arrangement. */}
+        {/* Paid in Pi at a fixed price (shared/plans.ts). */}
         <span className="font-serif text-4xl font-medium">{plan.piPrice ? `${plan.piPrice.month} π` : plan.price?.month === 0 ? 'Free' : 'Let’s talk'}</span>
         {plan.piPrice && <span className="text-sm text-dim">/month</span>}
       </p>
@@ -240,7 +238,7 @@ function PlanCard({ plan }: { plan: (typeof CARDS)[number] }) {
         ))}
       </ul>
       <a
-        href={plan.id === 'teams' ? SALES : APP}
+        href={APP}
         className={cx(
           'mt-8 flex h-10 items-center justify-center rounded-lg text-sm font-semibold transition',
           plan.featured ? 'bg-ink text-canvas hover:bg-ink/85' : 'border border-line-strong hover:bg-tint',
@@ -291,7 +289,12 @@ function Footer() {
   return (
     <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-10 text-sm text-faint sm:px-6">
       <Logo className="text-ink" />
-      <p>© {new Date().getFullYear()} AI Theatre</p>
+      <p className="flex gap-4">
+        <a href="/privacy" className="hover:text-ink">
+          Privacy
+        </a>
+        <span>© {new Date().getFullYear()} AI Theatre</span>
+      </p>
     </footer>
   )
 }

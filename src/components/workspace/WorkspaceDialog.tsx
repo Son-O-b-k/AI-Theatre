@@ -12,16 +12,16 @@ import { TeamTab } from './TeamTab'
 export type WorkspaceTab = 'team' | 'brand' | 'models' | 'sso'
 type Tab = WorkspaceTab
 
+// The Pi app has no Team or Single sign-on tabs: both work by email, which Pi accounts don't have,
+// and Teams is not sold in Pi.
 const TABS: { id: Tab; label: string; feature?: Feature }[] = [
-  { id: 'team', label: 'Team' },
-  { id: 'brand', label: 'Brand', feature: 'branding' },
   { id: 'models', label: 'AI models', feature: 'ownProviders' },
-  { id: 'sso', label: 'Single sign-on', feature: 'sso' },
+  { id: 'brand', label: 'Brand', feature: 'branding' },
 ]
 
 interface Props {
   account: AccountInfo
-  /** The tab to open on; Team when not given. */
+  /** The tab to open on; AI models when not given (or when that tab is hidden). */
   initialTab?: Tab
   onChanged(): void
   /** The model list changed (a provider was added or removed). */
@@ -31,8 +31,8 @@ interface Props {
 }
 
 /** Workspace settings, one tab per area; tabs the plan does not include offer the plans instead. */
-export function WorkspaceDialog({ account, initialTab = 'team', onChanged, onProvidersChanged, onSeePlans, onClose }: Props) {
-  const [tab, setTab] = useState<Tab>(initialTab)
+export function WorkspaceDialog({ account, initialTab = 'models', onChanged, onProvidersChanged, onSeePlans, onClose }: Props) {
+  const [tab, setTab] = useState<Tab>(TABS.some((t) => t.id === initialTab) ? initialTab : TABS[0].id)
   const isOwner = account.workspace.role === 'owner'
   const current = TABS.find((t) => t.id === tab)!
   const locked = current.feature && !account.billing.features.includes(current.feature)
