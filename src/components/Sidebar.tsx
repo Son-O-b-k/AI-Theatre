@@ -225,8 +225,8 @@ function AccountCard({ account, onOpenBilling, onOpenTeam, onSwitchWorkspace, on
   return (
     <div className="mx-3 mt-3 rounded-xl border border-line bg-raised p-3">
       <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-[13px] font-medium" title={account.email}>
-          {account.email}
+        <span className="min-w-0 flex-1 truncate text-[13px] font-medium" title={account.name}>
+          {account.name}
         </span>
         <Button variant="ghost" size="icon-sm" onClick={onSignOut} title="Sign out">
           <LogOut className="size-3.5" />

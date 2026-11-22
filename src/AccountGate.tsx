@@ -3,7 +3,9 @@ import type { InvitationDetails } from '../shared/protocol'
 import { api } from './api'
 import { App } from './App'
 import { ResetPassword } from './components/ResetPassword'
+import { PiSignIn } from './components/PiSignIn'
 import { SignIn } from './components/SignIn'
+import { piConfig } from './pi'
 import { useAccount } from './hooks/useAccount'
 
 /** The emailed links land on /app/verify, /app/reset and /app/invite with a token. */
@@ -24,6 +26,11 @@ export function AccountGate() {
   const [link, setLink] = useState(readLink)
   const [invitation, setInvitation] = useState<InvitationDetails | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  /** Email sign-in is only offered when the server allows it (EMAIL_LOGIN=true); otherwise Pi only. */
+  const [emailLogin, setEmailLogin] = useState<boolean | null>(null)
+  useEffect(() => {
+    piConfig().then((c) => setEmailLogin(c.emailLogin), () => setEmailLogin(false))
+  }, [])
   /** Set when single sign-on sent the person back with an error. */
   const [ssoError] = useState(() => {
     const error = new URLSearchParams(location.search).get('sso_error')
@@ -69,6 +76,8 @@ export function AccountGate() {
   if (account === undefined || link?.kind === 'verify') return null
   if (account === null) {
     if (link?.kind === 'invite' && !invitation) return null
+    if (emailLogin === null) return null
+    if (!emailLogin) return <PiSignIn onSignedIn={refresh} />
     return <SignIn onSubmit={signIn} onForgot={api.forgotPassword} invitation={invitation ?? undefined} initialError={ssoError} />
   }
   if (link?.kind === 'invite') return null

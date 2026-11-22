@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AccountInfo } from '../shared/protocol'
 import { api, ApiError } from './api'
 import { BillingDialog } from './components/BillingDialog'
+import { PiBillingDialog } from './components/PiBillingDialog'
 import { ExportDialog } from './components/ExportDialog'
 import { ShareDialog } from './components/ShareDialog'
 import { WorkspaceDialog, type WorkspaceTab } from './components/workspace/WorkspaceDialog'
@@ -508,6 +509,14 @@ export function App({ account, onAccountChange, onSignOut, initialNotice }: Prop
       )}
 
       {billingOpen && (
+        account.pi ? (
+          <PiBillingDialog
+            billing={billing}
+            canManage={account.workspace.role === 'owner'}
+            onChanged={onAccountChange}
+            onClose={() => setBillingOpen(false)}
+          />
+        ) : (
         <BillingDialog
           billing={billing}
           canManage={account.workspace.role === 'owner'}
@@ -515,6 +524,7 @@ export function App({ account, onAccountChange, onSignOut, initialNotice }: Prop
           onChanged={onAccountChange}
           onClose={() => setBillingOpen(false)}
         />
+        )
       )}
       {exporting && project && (
         <ExportDialog

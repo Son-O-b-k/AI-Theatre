@@ -36,6 +36,8 @@ async function hashPassword(password: string): Promise<string> {
 }
 
 async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  // Accounts made by Pi sign-in have no password.
+  if (!stored.startsWith('scrypt:')) return false
   const [, salt, expected] = stored.split(':')
   const actual = await hash(password, Buffer.from(salt, 'hex'), 64)
   return timingSafeEqual(actual, Buffer.from(expected, 'hex'))
@@ -69,6 +71,38 @@ export async function signIn(db: Db, email: string, password: string): Promise<A
   const user = await db.get<UserRow>('SELECT * FROM users WHERE email = ?', normalizeEmail(email))
   if (!user || !(await verifyPassword(password, user.password_hash))) throw new AccountError('Wrong email or password.')
   return account(db, user)
+}
+
+/**
+ * Signs in with a Pi user that Pi's Platform API has confirmed (server/pi/api.ts). The first time,
+ * this makes the account and its workspace. Pi users have no email or password: the address stored
+ * is a placeholder that never receives mail, and the account counts as confirmed.
+ */
+export async function piSignIn(db: Db, pi: { uid: string; username?: string }): Promise<Account> {
+  let user = await db.get<UserRow & { pi_username: string | null }>('SELECT * FROM users WHERE pi_uid = ?', pi.uid)
+  if (!user) {
+    const userId = newId()
+    const workspaceId = newId()
+    const at = now()
+    await db.transaction(async (tx) => {
+      await tx.run(
+        "INSERT INTO users (id, email, password_hash, created_at, email_verified_at, pi_uid, pi_username) VALUES (?, ?, 'pi', ?, ?, ?, ?)",
+        userId, `${userId}@pi.invalid`, at, at, pi.uid, pi.username ?? null,
+      )
+      await tx.run('INSERT INTO workspaces (id, name, created_at) VALUES (?, ?, ?)', workspaceId, pi.username ? `${pi.username}'s lessons` : 'My lessons', at)
+      await tx.run("INSERT INTO members (workspace_id, user_id, role) VALUES (?, ?, 'owner')", workspaceId, userId)
+    })
+    user = (await db.get<UserRow & { pi_username: string | null }>('SELECT * FROM users WHERE id = ?', userId))!
+  } else if (pi.username && pi.username !== user.pi_username) {
+    await db.run('UPDATE users SET pi_username = ? WHERE id = ?', pi.username, user.id)
+  }
+  return account(db, user)
+}
+
+/** How the account is shown: the Pi username, else the email address. */
+export async function displayName(db: Db, userId: string): Promise<string> {
+  const row = await db.get<{ email: string; pi_username: string | null }>('SELECT email, pi_username FROM users WHERE id = ?', userId)
+  return row?.pi_username ? `@${row.pi_username}` : (row?.email ?? '')
 }
 
 /** A domain whose organisation enforces single sign-on cannot use passwords (server/sso.ts). */

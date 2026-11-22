@@ -13,6 +13,11 @@ export interface Plan {
   blurb: string
   /** Price in US dollars per interval; null when sold by quote. */
   price: Record<Interval, number> | null
+  /**
+   * Fixed price in Pi for a month or a year, paid once through Pi payments (no renewals: Pi's
+   * subscriptions are Testnet-only). Null when not sold for Pi.
+   */
+  piPrice: Record<Interval, number> | null
   /** Lessons included per calendar month (see LESSON_TOKENS), shared by the workspace. */
   lessons: number
   /**
@@ -47,6 +52,7 @@ export const PLANS: Record<PlanId, Plan> = {
     name: 'Free',
     blurb: 'To see what it can do.',
     price: { month: 0, year: 0 },
+    piPrice: null,
     lessons: 5,
     ownKeyLessons: 20,
     seats: 1,
@@ -59,6 +65,7 @@ export const PLANS: Record<PlanId, Plan> = {
     name: 'Creator',
     blurb: 'For teachers and creators.',
     price: { month: 15, year: 150 },
+    piPrice: { month: 15, year: 150 },
     lessons: 30,
     ownKeyLessons: 150,
     seats: 1,
@@ -71,6 +78,7 @@ export const PLANS: Record<PlanId, Plan> = {
     name: 'Pro',
     blurb: 'For people who publish every week.',
     price: { month: 39, year: 390 },
+    piPrice: { month: 39, year: 390 },
     lessons: 100,
     ownKeyLessons: null,
     seats: 1,
@@ -83,6 +91,7 @@ export const PLANS: Record<PlanId, Plan> = {
     name: 'Teams',
     blurb: 'For schools and companies.',
     price: null,
+    piPrice: null,
     lessons: 400,
     ownKeyLessons: null,
     seats: 5,

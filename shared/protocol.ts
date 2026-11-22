@@ -31,6 +31,14 @@ export interface ChatMessage {
   content: string
 }
 
+/** `GET /api/pi/config`: how the app should start the Pi SDK. */
+export interface PiConfig {
+  /** Pi's sandbox (Testnet, for development), set with PI_SANDBOX in .env. */
+  sandbox: boolean
+  /** Email and password sign-in, off unless EMAIL_LOGIN=true (Pi apps sign in with Pi only). */
+  emailLogin: boolean
+}
+
 export interface ProjectSummary {
   id: string
   name: string
@@ -88,6 +96,10 @@ export interface WorkspaceInfo {
 /** `GET /api/auth/me` */
 export interface AccountInfo {
   email: string
+  /** How to show the account: "@username" for Pi users, else the email address. */
+  name: string
+  /** Signed in with Pi: pays in Pi, has no email or password. */
+  pi: boolean
   emailVerified: boolean
   /** The workspace being worked in, and the role there. */
   workspace: { id: string; role: Role }

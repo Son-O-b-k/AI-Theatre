@@ -33,6 +33,17 @@ The landing page is at `/` (`src/landing/`) and the app at `/app`. The landing p
 - The **⋯** menu holds the soundtrack, **Edit keyframes** and exports. **Edit keyframes** opens Theatre Studio on the current chapter's timeline and moves the stage clear of Studio's panels; **Done** keeps your edits.
 - **Layout**: the drawing is a fixed 1280×720 canvas, scaled as a whole to fit the window, like a video. Side panels make room so the stage stays readable: the library becomes a drawer below 1600px, and the chapter panel moves under the player below 1200px. The header has theatre mode (player only, Esc to leave) and a toggle for the chapter panel. On a phone, use landscape and fullscreen.
 
+## Pi Network
+
+This copy of AI Theatre runs as a Pi app: people sign in with Pi and pay in Pi.
+
+- **Sign-in** (`server/routes/auth.ts`, `src/pi.ts`, `src/components/PiSignIn.tsx`): the Pi SDK's `Pi.authenticate` gives the browser an access token; the server asks Pi's API whose it is (`GET /v2/me`) and signs them in, making the account and its workspace the first time (`piSignIn` in `server/accounts.ts`). Email, password and single sign-on are off unless `EMAIL_LOGIN=true`, because Pi apps must sign in with Pi only.
+- **Plans** have a fixed price in Pi (`piPrice` in `shared/plans.ts`). A payment buys a month or a year; there are no renewals (Pi's subscriptions are Testnet-only), so the plan is `prepaid` until a date. Paying for the same plan again adds time; a higher plan starts now and keeps the value of the days left; a lower one waits until the higher one ends.
+- **Payments** (`server/pi/payments.ts`, `src/components/PiBillingDialog.tsx`): `Pi.createPayment` → the server checks the payer, the plan and the amount against the price list and approves it → the person signs → the server completes it with the transaction id and only then grants the plan, exactly once however often the SDK retries. A payment left half-way is finished at the next sign-in.
+- **Settings** (`.env`): `PI_API_KEY` (the Server API Key from the Developer Portal), `PI_SANDBOX=true` for development on Testnet, `EMAIL_LOGIN`.
+- **Developing**: register the app in the Pi Developer Portal (open `develop.pi` in Pi Browser), set its development URL, then open the Sandbox URL it gives you and authorise it from Pi Browser (Pi Utilities → Authorize Sandbox). The sandbox shows the app in an iframe, so its session cookie is cross-site: serve over HTTPS (localhost works in Chrome).
+- The landing page works in any browser (PiNet links open it outside Pi Browser); only signing in needs Pi.
+
 ## Providers
 
 `providers.json` lists any number of providers. There are two adapters:

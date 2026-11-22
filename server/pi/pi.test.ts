@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict'
+import { afterEach, beforeEach, describe, test } from 'node:test'
+import { piSignIn, signIn, type Account } from '../accounts'
+import { setManualPlan } from '../admin'
+import { DevBillingProvider } from '../billing/providers/dev'
+import { Billing } from '../billing/service'
+import type { Db } from '../db'
+import { freshDb } from '../test-db'
+import type { PiApi, PiPayment } from './api'
+import { approvePayment, completePayment, grantPlan, resumePayment } from './payments'
+
+const DAY = 24 * 60 * 60 * 1000
+
+/** Pi's Platform API, in memory: payments move through approve and complete like the real one. */
+function fakePi() {
+  const payments = new Map<string, PiPayment>()
+  const calls = { approve: 0, complete: 0 }
+  const api: PiApi = {
+    me: async (token) => {
+      if (token !== 'token-for-ada') throw Object.assign(new Error('401'), { status: 401 })
+      return { uid: 'uid-ada', username: 'ada' }
+    },
+    payment: async (id) => structuredClone(payments.get(id)!),
+    approve: async (id) => {
+      calls.approve++
+      payments.get(id)!.status.developer_approved = true
+      return structuredClone(payments.get(id)!)
+    },
+    complete: async (id, txid) => {
+      calls.complete++
+      const p = payments.get(id)!
+      if (p.transaction?.txid !== txid) throw new Error('400 wrong txid')
+      if (p.status.developer_completed) throw new Error('400 already completed')
+      p.status.developer_completed = true
+      return structuredClone(p)
+    },
+  }
+  const create = (id: string, amount: number, metadata: unknown, user = 'uid-ada') =>
+    payments.set(id, {
+      identifier: id,
+      user_uid: user,
+      amount,
+      memo: 'AI Theatre',
+      metadata,
+      direction: 'user_to_app',
+      network: 'Pi Testnet',
+      status: { developer_approved: false, transaction_verified: false, developer_completed: false, cancelled: false, user_cancelled: false },
+      transaction: null,
+    })
+  /** The person signs in their wallet: the payment gets a transaction. */
+  const send = (id: string) => {
+    const p = payments.get(id)!
+    p.transaction = { txid: `tx-${id}`, verified: true, _link: '' }
+    p.status.transaction_verified = true
+  }
+  return { api, calls, create, send }
+}
+
+describe('Pi', () => {
+  let db: Db
+  let billing: Billing
+  let pi: ReturnType<typeof fakePi>
+  let ada: Account
+
+  beforeEach(async () => {
+    db = await freshDb()
+    billing = new Billing(db, new DevBillingProvider())
+    pi = fakePi()
+    ada = await piSignIn(db, await pi.api.me('token-for-ada'))
+  })
+
+  afterEach(() => db.close())
+
+  /** A whole payment: approve, send, complete. */
+  const pay = async (id: string, amount: number, plan: string, interval: string) => {
+    pi.create(id, amount, { plan, interval })
+    await approvePayment(db, pi.api, ada, id)
+    pi.send(id)
+    await completePayment(db, pi.api, ada, id, `tx-${id}`)
+  }
+
+  test('signing in with Pi makes one account, keeps the username up to date, and has no password', async () => {
+    const again = await piSignIn(db, { uid: 'uid-ada', username: 'ada_lovelace' })
+    assert.equal(again.userId, ada.userId)
+    assert.equal(again.workspaceId, ada.workspaceId)
+    assert.equal(again.emailVerified, true)
+    const row = await db.get<{ pi_username: string; email: string }>('SELECT pi_username, email FROM users WHERE id = ?', ada.userId)
+    assert.equal(row!.pi_username, 'ada_lovelace')
+    await assert.rejects(signIn(db, row!.email, 'pi'), /Wrong email or password/)
+  })
+
+  test('a payment buys a month of the plan, granted once however often completion is retried', async () => {
+    await pay('p1', 15, 'creator', 'month')
+    await completePayment(db, pi.api, ada, 'p1', 'tx-p1')
+    await completePayment(db, pi.api, ada, 'p1', 'tx-p1')
+    const s = await billing.summary(ada.workspaceId)
+    assert.equal(s.plan, 'creator')
+    const days = (Date.parse(s.subscription!.currentPeriodEnd!) - Date.now()) / DAY
+    assert.ok(days > 29.9 && days < 30.1, `about 30 days, got ${days}`)
+    assert.deepEqual(pi.calls, { approve: 1, complete: 1 })
+  })
+
+  test('the price, the payer and the plan are checked before approving', async () => {
+    pi.create('cheap', 1, { plan: 'pro', interval: 'month' })
+    await assert.rejects(approvePayment(db, pi.api, ada, 'cheap'), /costs 39 Pi/)
+    pi.create('teams', 400, { plan: 'teams', interval: 'month' })
+    await assert.rejects(approvePayment(db, pi.api, ada, 'teams'), /not for an AI Theatre plan/)
+    pi.create('theirs', 15, { plan: 'creator', interval: 'month' }, 'uid-someone-else')
+    await assert.rejects(approvePayment(db, pi.api, ada, 'theirs'), /someone else/)
+    assert.equal(pi.calls.approve, 0)
+  })
+
+  test('nothing is granted before the transaction is sent', async () => {
+    pi.create('p1', 15, { plan: 'creator', interval: 'month' })
+    await approvePayment(db, pi.api, ada, 'p1')
+    await assert.rejects(completePayment(db, pi.api, ada, 'p1', 'tx-made-up'), /not been sent/)
+    assert.equal((await billing.summary(ada.workspaceId)).plan, 'free')
+  })
+
+  test('paying again extends the plan; a higher plan keeps the value of the days left; a lower one waits', async () => {
+    const at = new Date()
+    await grantPlan(db, ada.workspaceId, 'creator', 'month', at)
+    const extended = await grantPlan(db, ada.workspaceId, 'creator', 'month', at)
+    assert.equal(Math.round((Date.parse(extended) - at.getTime()) / DAY), 60)
+
+    // 60 days of Creator (15 Pi a month) are worth about 23 days of Pro (39 Pi a month).
+    const upgraded = await grantPlan(db, ada.workspaceId, 'pro', 'month', at)
+    assert.equal(Math.round((Date.parse(upgraded) - at.getTime()) / DAY), 30 + 23)
+
+    pi.create('down', 15, { plan: 'creator', interval: 'month' })
+    await assert.rejects(approvePayment(db, pi.api, ada, 'down'), /Choose Creator after it ends/)
+  })
+
+  test('a plan arranged directly with us cannot be overwritten by a Pi payment', async () => {
+    await setManualPlan(db, ada.workspaceId, 'teams', 10, new Date(Date.now() + 365 * DAY))
+    pi.create('p1', 39, { plan: 'pro', interval: 'month' })
+    await assert.rejects(approvePayment(db, pi.api, ada, 'p1'), /arranged with us directly/)
+  })
+
+  test('a payment left half-way is finished at the next sign-in; one never sent is left to lapse', async () => {
+    pi.create('sent', 150, { plan: 'creator', interval: 'year' })
+    await approvePayment(db, pi.api, ada, 'sent')
+    pi.send('sent')
+    pi.create('unsent', 15, { plan: 'creator', interval: 'month' })
+
+    await resumePayment(db, pi.api, ada, 'unsent')
+    assert.equal((await billing.summary(ada.workspaceId)).plan, 'free')
+    await resumePayment(db, pi.api, ada, 'sent')
+    const s = await billing.summary(ada.workspaceId)
+    assert.deepEqual([s.plan, s.subscription?.interval], ['creator', 'year'])
+  })
+
+  test('a prepaid plan ends on its date', async () => {
+    const at = new Date()
+    const until = await grantPlan(db, ada.workspaceId, 'pro', 'month', at)
+    assert.equal((await billing.entitlements(ada.workspaceId, new Date(Date.parse(until) - DAY))).plan, 'pro')
+    assert.equal((await billing.entitlements(ada.workspaceId, new Date(Date.parse(until) + 1000))).plan, 'free')
+  })
+})

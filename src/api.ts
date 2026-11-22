@@ -17,6 +17,7 @@ import type {
   VoiceInfo,
   WorkspaceProvider,
   NewWorkspaceProvider,
+  PiConfig,
   ProviderCheck,
 } from '../shared/protocol'
 import type { Project } from './project'
@@ -95,6 +96,12 @@ export const api = {
   changePlan: (choice: PlanChoice) => call<BillingSummary>('/api/billing/change', json('POST', choice)),
   cancelPlan: () => call<BillingSummary>('/api/billing/cancel', { method: 'POST' }),
   resumePlan: () => call<BillingSummary>('/api/billing/resume', { method: 'POST' }),
+
+  piConfig: () => call<PiConfig>('/api/pi/config'),
+  piSignIn: (accessToken: string) => call<{ email: string }>('/api/auth/pi', json('POST', { accessToken })),
+  piApprove: (paymentId: string) => call<void>('/api/pi/payments/approve', json('POST', { paymentId })),
+  piComplete: (paymentId: string, txid: string) => call<BillingSummary>('/api/pi/payments/complete', json('POST', { paymentId, txid })),
+  piResume: (paymentId: string) => call<BillingSummary>('/api/pi/payments/resume', json('POST', { paymentId })),
 
   providers: () => call<ProviderInfo[]>('/api/providers'),
   projects: () => call<ProjectSummary[]>('/api/projects'),

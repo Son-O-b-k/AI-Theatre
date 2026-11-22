@@ -185,4 +185,23 @@ export const MIGRATIONS: Migration[] = [
       expires_at TEXT NOT NULL
     );`,
   ),
+  // Pi Network: people sign in with Pi (their Pi user id, and username for display), and pay in Pi.
+  sql(
+    () => `
+    ALTER TABLE users ADD COLUMN pi_uid TEXT;
+    ALTER TABLE users ADD COLUMN pi_username TEXT;
+    CREATE UNIQUE INDEX users_pi_uid ON users (pi_uid);
+    CREATE TABLE pi_payments (
+      id TEXT PRIMARY KEY,
+      workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+      user_id TEXT NOT NULL REFERENCES users(id),
+      plan TEXT NOT NULL,
+      interval TEXT NOT NULL,
+      amount TEXT NOT NULL,
+      status TEXT NOT NULL,
+      txid TEXT,
+      created_at TEXT NOT NULL,
+      completed_at TEXT
+    );`,
+  ),
 ]

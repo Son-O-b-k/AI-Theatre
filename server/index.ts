@@ -25,6 +25,8 @@ import type { Deps } from './routes/context'
 import { projectRoutes } from './routes/projects'
 import { shareRoutes } from './routes/shares'
 import { teamRoutes } from './routes/team'
+import { piApi } from './pi/api'
+import { piRoutes } from './routes/pi'
 
 // Settings (database, payment and AI keys) can live in .env; see .env.example.
 if (existsSync('.env')) process.loadEnvFile('.env')
@@ -36,7 +38,7 @@ const billing = new Billing(db, await loadBillingProvider())
 // The dev provider "sends" its webhooks straight to the billing core.
 if (billing.provider instanceof DevBillingProvider) billing.provider.deliver = (body, headers) => billing.handleWebhook(body, headers)
 const providers = new Map((await loadProviderConfigs()).map((config) => [config.id, createProvider(config)]))
-const deps: Deps = { db, billing, providers, mailer: createMailer() }
+const deps: Deps = { db, billing, providers, mailer: createMailer(), pi: piApi() }
 const jobs = new Jobs(db, billing, providers)
 await jobs.recover()
 const exports = new Exports(db, billing)
@@ -44,6 +46,7 @@ await exports.recover()
 
 const app = new Hono()
 app.route('/api/auth', authRoutes(deps))
+app.route('/api/pi', piRoutes(deps))
 app.route('/api/billing', billingRoutes(deps))
 app.route('/api/team', teamRoutes(deps))
 app.route('/api/brand', brandRoutes(deps))

@@ -13,8 +13,9 @@ export function effectivePlan(subscription: Subscription | null, at = new Date()
   const paidUntil = subscription.currentPeriodEnd
   const entitled =
     ENTITLED.has(subscription.status) ||
-    // Cancelled subscriptions keep access until the end of the period already paid for.
-    (subscription.status === 'cancelled' && paidUntil !== null && time < paidUntil)
+    // Cancelled subscriptions keep access until the end of the period already paid for, and a
+    // prepaid period (Pi payments) lasts exactly as long as was paid for.
+    ((subscription.status === 'cancelled' || subscription.status === 'prepaid') && paidUntil !== null && time < paidUntil)
   if (!entitled) return 'free'
   // After a downgrade the customer keeps the higher plan they paid for until the period ends.
   const previous = subscription.previousPlan

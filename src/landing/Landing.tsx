@@ -227,8 +227,9 @@ function PlanCard({ plan }: { plan: (typeof CARDS)[number] }) {
       </div>
       <p className="mt-1 text-sm text-dim">{plan.blurb}</p>
       <p className="mt-6">
-        <span className="font-serif text-4xl font-medium">{plan.price ? `$${plan.price.month}` : 'Let’s talk'}</span>
-        {plan.price && plan.price.month > 0 && <span className="text-sm text-dim">/month</span>}
+        {/* Paid in Pi at a fixed price (shared/plans.ts); Free costs nothing; Teams is by arrangement. */}
+        <span className="font-serif text-4xl font-medium">{plan.piPrice ? `${plan.piPrice.month} π` : plan.price?.month === 0 ? 'Free' : 'Let’s talk'}</span>
+        {plan.piPrice && <span className="text-sm text-dim">/month</span>}
       </p>
       <ul className="mt-6 flex-1 space-y-2.5 text-sm">
         {plan.features.map((text) => (

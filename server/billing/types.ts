@@ -5,7 +5,8 @@
 import type { Interval, PlanId } from '../../shared/plans'
 
 /** Normalized subscription states. Adapters map their provider's states onto these. */
-export type SubscriptionStatus = 'trialing' | 'active' | 'past_due' | 'paused' | 'cancelled' | 'expired'
+/** `prepaid`: paid once for a fixed period (Pi payments); it ends on its date, with no renewal. */
+export type SubscriptionStatus = 'trialing' | 'active' | 'past_due' | 'paused' | 'cancelled' | 'expired' | 'prepaid'
 
 /** A subscription as the provider reports it. */
 export interface ProviderSubscription {

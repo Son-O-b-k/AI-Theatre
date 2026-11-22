@@ -8,6 +8,7 @@ import { accountForSession, type Account } from '../accounts'
 import type { Billing } from '../billing/service'
 import type { Db } from '../db'
 import type { Mailer } from '../email'
+import type { PiApi } from '../pi/api'
 import type { Provider } from '../providers/types'
 
 export interface Deps {
@@ -15,6 +16,7 @@ export interface Deps {
   billing: Billing
   providers: Map<string, Provider>
   mailer: Mailer
+  pi: PiApi
 }
 
 export type AppEnv = { Variables: { account: Account } }
