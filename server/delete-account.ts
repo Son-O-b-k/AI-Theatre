@@ -1,9 +1,11 @@
 // Deleting an account, from the app. Everything that identifies the person goes: their Pi id and
-// username (or email), sessions, lessons, recordings, exports, AI keys, brand and share links.
+// username (or email), sessions, lessons, recordings (their narration clips within a day), exports,
+// AI keys, brand and share links.
 // Payment records stay, as the privacy policy says, but they no longer point to anyone: the user
 // and workspace rows they reference are emptied, not removed.
 
 import { AccountError, workspacesOf } from './accounts'
+import { sweepClips } from './clips'
 import type { Db } from './db'
 import * as store from './store'
 
@@ -51,4 +53,7 @@ export async function deleteAccount(db: Db, userId: string): Promise<void> {
   })
   // Files last: if this fails the account is already gone, and the files are unreachable.
   for (const w of owned) await store.deleteWorkspaceFiles(w.id)
+  // Their narration is shared storage: remove what no other lesson uses. Clips from the last hour
+  // wait for the daily sweep, as another lesson may be recording the same line right now.
+  sweepClips(db, 60 * 60 * 1000).catch((error) => console.error('Could not remove narration clips:', error))
 }
