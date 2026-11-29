@@ -123,8 +123,8 @@ export const api = {
   importImage: (id: string) => call<StoredImage>('/api/images/import', json('POST', { id })),
 
   voices: () => call<VoiceInfo[]>('/api/speech/voices'),
-  speak: (text: string, voice: string, signal?: AbortSignal) =>
-    call<SpeechClip>('/api/speech', { ...json('POST', { text, voice }), signal }),
+  speak: (text: string, voice: string, signal?: AbortSignal, speed = 1) =>
+    call<SpeechClip>('/api/speech', { ...json('POST', { text, voice, ...(speed !== 1 && { speed }) }), signal }),
 
   startJob: (request: JobRequest) => call<{ id: string }>('/api/jobs', json('POST', request)),
   activeJob: () => call<{ id: string; projectId: string } | null>('/api/jobs/active'),

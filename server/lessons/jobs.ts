@@ -10,12 +10,14 @@ import { DEFAULT_PROVIDER_ID, type ChatMessage, type Delivery, type JobEvent, ty
 import { generateScene, planLesson, type Complete } from '../../src/ai/generate'
 import type { Chapter } from '../../src/ai/prompts'
 import { DEFAULT_LANGUAGE } from '../../shared/languages'
-import { chapterMessages, inFormat, inLanguage, planMessages, refineMessages, sceneMessages, withPictures } from '../../src/ai/prompts'
+import { atLevel, chapterMessages, inFormat, inLanguage, planMessages, refineMessages, sceneMessages, withPictures } from '../../src/ai/prompts'
 import { withImages } from '../../src/scene/images'
 import { finalizeScene } from '../../src/scene/scene'
+// The AI may name any Lucide icon; this looks up the ones outside the app's own set.
+import '../icons'
 import { record, unrecorded, withNarration } from '../../src/narration'
 import { newOutput, reviseOutput, titleFrom, type Output, type Turn } from '../../src/project'
-import type { Scene } from '../../src/scene/schema'
+import { paceOf, type Scene } from '../../src/scene/schema'
 import type { Account } from '../accounts'
 import type { Billing } from '../billing/service'
 import { newId, now, type Db } from '../db'
@@ -272,7 +274,7 @@ export class Jobs {
       const lines = unrecorded(written, request.voice)
       if (lines.length === 0) return withNarration(written, request.voice)
       try {
-        const clips = await record(lines, (line) => speech.speak(line, request.voice), signal, (index) =>
+        const clips = await record(lines, (line) => speech.speak(line, request.voice, paceOf(request.level).speech), signal, (index) =>
           job.emit({ type: 'status', text: `${label}: recording narration ${index + 1}/${lines.length}` }),
         )
         return withNarration(written, request.voice, clips)
@@ -284,18 +286,19 @@ export class Jobs {
     }
 
     const language = request.language ?? DEFAULT_LANGUAGE
-    const { format } = request
+    const { format, level } = request
     const scene = async (label: string, messages: ChatMessage[]): Promise<Scene> => {
       job.emit({ type: 'status', text: `${label}: waiting for the model…` })
-      const result = await generateScene(complete, inFormat(inLanguage(withPictures(messages, request.images), language), format), signal, (partial) => {
-        job.emit({ type: 'live', scene: { ...withImages(partial, request.images), format } })
+      const result = await generateScene(complete, atLevel(inFormat(inLanguage(withPictures(messages, request.images), language), format), level), signal, (partial) => {
+        job.emit({ type: 'live', scene: { ...withImages(partial, request.images), format, ...(level && { level }) } })
         job.emit({ type: 'status', text: `${label}: ${partial.boards.length} boards, ${partial.elements.length} shapes, ${partial.beats.length} beats` })
       })
       const warn = (warning: string) => job.emit({ type: 'warning', message: warning })
       result.warnings.forEach(warn)
       // The creator's pictures are filled in, then the timing is worked out again with them.
       const written = request.images?.length || result.scene.elements.some((el) => el.kind === 'photo') ? finalizeScene(withImages(result.scene, request.images, warn)) : result.scene
-      return narrated(label, { ...written, format })
+      // The level sets the pace of the timing as well as of the voice.
+      return narrated(label, level ? finalizeScene({ ...written, format, level }) : { ...written, format })
     }
 
     // Ollama reads only its context window (often a few thousand tokens unless raised) and drops the rest unannounced.
@@ -322,7 +325,7 @@ export class Jobs {
         let outline = resume?.outline
         if (!outline) {
           job.emit({ type: 'status', text: 'Planning the lesson…' })
-          outline = await planLesson(complete, inLanguage(withPictures(planMessages(request.prompt, request.source), request.images, true), language), signal)
+          outline = await planLesson(complete, atLevel(inLanguage(withPictures(planMessages(request.prompt, request.source), request.images, true), language), level), signal)
           await this.db.run('UPDATE jobs SET outline = ? WHERE id = ?', JSON.stringify(outline), job.id)
         }
         const titles = outline.map((chapter) => chapter.title)

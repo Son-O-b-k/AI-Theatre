@@ -36,7 +36,7 @@ import { useVoice } from './hooks/useVoice'
 import { BROWSER_VOICE, unrecorded } from './narration'
 import { editNarration, editScene, fineTuned, lessonFormat, reformatted, restyled, type Output, type Project } from './project'
 import { emptyScene } from './scene/scene'
-import { DEFAULT_FORMAT, FORMATS, SCENE_VERSION, type Format, type Look } from './scene/schema'
+import { DEFAULT_FORMAT, DEFAULT_LEVEL, FORMATS, LEVELS, SCENE_VERSION, type Format, type Level, type Look } from './scene/schema'
 import { DEFAULT_LANGUAGE } from '../shared/languages'
 
 /** While fine-tuning motion, the stage sits between Studio's outline (left), details panel (right) and timeline (bottom). */
@@ -63,6 +63,17 @@ function savedFormat(): Format {
     return FORMATS.find((f) => f === saved) ?? DEFAULT_FORMAT
   } catch {
     return DEFAULT_FORMAT
+  }
+}
+
+const LEVEL_KEY = 'ai-theatre:level'
+/** Who new lessons are for: the choice made last on this browser, or someone new to the topic. */
+function savedLevel(): Level {
+  try {
+    const saved = localStorage.getItem(LEVEL_KEY)
+    return LEVELS.find((l) => l === saved) ?? DEFAULT_LEVEL
+  } catch {
+    return DEFAULT_LEVEL
   }
 }
 
@@ -94,6 +105,15 @@ export function App({ account, onAccountChange, onSignOut, initialNotice, initia
   const [teamOpen, setTeamOpen] = useState<WorkspaceTab | false>(false)
   const [shareOpen, setShareOpen] = useState(false)
   const [language, setLanguage] = useState<string>(DEFAULT_LANGUAGE)
+  const [level, setLevelState] = useState<Level>(savedLevel)
+  const setLevel = (next: Level) => {
+    setLevelState(next)
+    try {
+      localStorage.setItem(LEVEL_KEY, next)
+    } catch {
+      // Not remembering the choice is fine.
+    }
+  }
   const [format, setFormatState] = useState<Format>(savedFormat)
   const setFormat = (next: Format) => {
     setFormatState(next)
@@ -185,7 +205,7 @@ export function App({ account, onAccountChange, onSignOut, initialNotice, initia
     const refining = runMode === 'refine' ? output : null
     layout.setEditing(null)
     setSelected(LIVE)
-    await generator.run(runMode, text, runMode === 'teach' ? language : (project?.language ?? DEFAULT_LANGUAGE), runMode === 'teach' || !project ? format : lessonFormat(project), source, images)
+    await generator.run(runMode, text, runMode === 'teach' ? language : (project?.language ?? DEFAULT_LANGUAGE), runMode === 'teach' || !project ? format : lessonFormat(project), runMode === 'teach' || !project ? level : (project.level ?? 'some'), source, images)
     if (refining) selectIfWatchingLive(refining.id)
   }
 
@@ -506,6 +526,7 @@ export function App({ account, onAccountChange, onSignOut, initialNotice, initia
                 warnings={generator.warnings}
                 language={{ value: language, onChange: setLanguage, locked: !billing.features.includes('premiumVoices'), available: otherLanguages }}
                 format={{ value: format, onChange: setFormat }}
+                level={{ value: level, onChange: setLevel, modes: ['teach'] }}
                 onSubmit={run}
                 onStop={generator.stop}
               />
@@ -526,6 +547,7 @@ export function App({ account, onAccountChange, onSignOut, initialNotice, initia
             warnings={generator.warnings}
             language={{ value: language, onChange: setLanguage, locked: !billing.features.includes('premiumVoices'), available: otherLanguages }}
             format={{ value: format, onChange: setFormat }}
+            level={{ value: level, onChange: setLevel }}
             onRun={run}
             onStop={generator.stop}
             onOpen={openProject}

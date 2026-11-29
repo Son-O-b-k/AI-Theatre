@@ -30,6 +30,10 @@ export class Player {
   /** Recordings by URL, loaded ahead so each line starts on time. */
   private clips = new Map<string, HTMLAudioElement>()
   private narrate = true
+  /** The viewer's playback speed (0.75x to 1.25x): the timeline, the recordings and the browser voice all follow it. */
+  private rate = 1
+  /** The lesson's own pace for the browser voice (slower for someone new); recordings already have it. */
+  private voicePace = 1
   /** Bumped by every pause, so callbacks from an earlier play() can tell they are stale. */
   private generation = 0
   private audioReady: Promise<unknown> = Promise.resolve()
@@ -54,9 +58,26 @@ export class Player {
   setCues(cues: Cue[]): void {
     this.cues = cues
     for (const { audio: url } of cues) {
-      if (url && !this.clips.has(url)) this.clips.set(url, Object.assign(new Audio(url), { preload: 'auto' }))
+      if (url && !this.clips.has(url)) this.clips.set(url, Object.assign(new Audio(url), { preload: 'auto', playbackRate: this.rate }))
     }
     this.seekCue(this.sequence.position)
+  }
+
+  /** Plays faster or slower from here on. */
+  setRate(rate: number): void {
+    if (rate === this.rate) return
+    this.rate = rate
+    for (const clip of this.clips.values()) clip.playbackRate = rate
+    if (this.playing && !this.waitingForSpeech) {
+      // Theatre takes the rate when playing starts: carry on from here at the new one.
+      this.generation++
+      this.sequence.pause()
+      this.run()
+    }
+  }
+
+  setVoicePace(pace: number): void {
+    this.voicePace = pace
   }
 
   setNarration(on: boolean): void {
@@ -113,7 +134,7 @@ export class Player {
 
   private run(): void {
     const generation = this.generation
-    this.sequence.play().then((finished) => {
+    this.sequence.play({ rate: this.rate }).then((finished) => {
       // Stale (paused since), or paused to wait for speech: neither is the end of playback.
       if (generation !== this.generation || this.waitingForSpeech) return
       this.setPlaying(false)
@@ -165,7 +186,7 @@ export class Player {
       this.speech = null
       this.afterSpeech()
     }
-    speech = clip ? playClip(clip, finish) : readAloud(text, finish)
+    speech = clip ? playClip(clip, finish, this.rate) : readAloud(text, finish, this.rate * this.voicePace)
     this.speech = speech
   }
 
@@ -197,8 +218,9 @@ interface Speech {
   stop(): void
 }
 
-function playClip(clip: HTMLAudioElement, onEnd: () => void): Speech {
+function playClip(clip: HTMLAudioElement, onEnd: () => void, rate: number): Speech {
   clip.currentTime = 0
+  clip.playbackRate = rate
   clip.onended = clip.onerror = onEnd
   clip.play().catch(onEnd) // e.g. autoplay blocked: carry on without the line
   return {
@@ -209,12 +231,13 @@ function playClip(clip: HTMLAudioElement, onEnd: () => void): Speech {
   }
 }
 
-function readAloud(text: string, onEnd: () => void): Speech | null {
+function readAloud(text: string, onEnd: () => void, rate: number): Speech | null {
   if (!('speechSynthesis' in window)) return null
   const utterance = new SpeechSynthesisUtterance(text)
   utterance.voice = bestBrowserVoice()
+  utterance.rate = rate
   // Some browsers never fire `end` (no voices installed, tab in background); never wait forever.
-  const fallback = setTimeout(onEnd, (text.split(/\s+/).length / WORDS_PER_SECOND) * 1500 + 2000)
+  const fallback = setTimeout(onEnd, (text.split(/\s+/).length / WORDS_PER_SECOND / rate) * 1500 + 2000)
   utterance.onend = utterance.onerror = () => {
     clearTimeout(fallback)
     onEnd()

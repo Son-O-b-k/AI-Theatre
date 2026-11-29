@@ -127,6 +127,8 @@ export interface JobRequest extends ModelTarget {
   language?: string
   /** The stage's shape (src/scene/schema.ts FORMATS); landscape when unset. */
   format?: 'landscape' | 'portrait' | 'square'
+  /** Who the lesson is for (src/scene/schema.ts LEVELS): how it explains and how fast it speaks. */
+  level?: 'beginner' | 'some' | 'expert'
   /** Material to teach from (a document's text, at most MAX_SOURCE_CHARS); new lessons and chapters only. */
   source?: string
   /** The creator's own pictures, which the lesson may show, point at and zoom into. */

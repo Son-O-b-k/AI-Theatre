@@ -39,6 +39,23 @@ export const stageOf = (format: Format | undefined): StageFrame => STAGES[format
 
 export const FORMAT_LABELS: Record<Format, string> = { landscape: 'Landscape 16:9', portrait: 'Vertical 9:16', square: 'Square 1:1' }
 
+/**
+ * Who a lesson is for. It sets how the AI explains (every term in everyday words for someone new),
+ * how fast the voice speaks, and how long each step rests before the next.
+ */
+export const LEVELS = ['beginner', 'some', 'expert'] as const
+export type Level = (typeof LEVELS)[number]
+export const LEVEL_LABELS: Record<Level, string> = { beginner: 'New to this', some: 'Some experience', expert: 'Expert' }
+/** New lessons are for someone new to the topic. Lessons made before levels existed keep "some". */
+export const DEFAULT_LEVEL: Level = 'beginner'
+/** The voice's speed (1 is the voice's own) and the rest after each step, in seconds. */
+export const LEVEL_PACE: Record<Level, { speech: number; rest: number }> = {
+  beginner: { speech: 0.8, rest: 0.9 },
+  some: { speech: 1, rest: 0 },
+  expert: { speech: 1.08, rest: 0 },
+}
+export const paceOf = (level: Level | undefined) => LEVEL_PACE[level ?? 'some'] ?? LEVEL_PACE.some
+
 /** How a lesson is drawn: chalk on a slate board, or hand-lettered marker on a black one. */
 export const LOOKS = ['chalk', 'marker'] as const
 export type Look = (typeof LOOKS)[number]
@@ -51,10 +68,42 @@ export type Layout = (typeof LAYOUTS)[number]
 const color = z.unknown().transform(toColor)
 const id = z.string().regex(/^[A-Za-z][\w-]{0,47}$/, 'ids start with a letter and use letters, digits, - or _')
 /** Unknown icon names are dropped rather than failing the whole element. */
-const icon = z
-  .string()
-  .transform((name) => (name in ICONS ? name : undefined))
+const icon = z.string().optional()
+
+/**
+ * An icon outside the app's own set, as the server found it in the full Lucide set when the AI named
+ * it. Only plain drawing shapes and their geometry are kept: a lesson file may come from anywhere.
+ */
+const GLYPH_TAGS = ['path', 'circle', 'ellipse', 'rect', 'line', 'polyline', 'polygon'] as const
+const GLYPH_ATTRIBUTES = ['d', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'width', 'height', 'x1', 'y1', 'x2', 'y2', 'points'] as const
+const glyph = z
+  .array(
+    z.tuple([
+      z.enum(GLYPH_TAGS),
+      z.partialRecord(z.enum(GLYPH_ATTRIBUTES), z.union([z.number(), z.string().regex(/^[\d\s.,eE+\-MmLlHhVvCcSsQqTtAaZz]{0,2000}$/)])),
+    ]),
+  )
+  .min(1)
+  .max(40)
   .optional()
+  .catch(undefined)
+export type Glyph = NonNullable<z.infer<typeof glyph>>
+
+/** Looks up an icon outside the app's own set (the server sets this, with the full Lucide set). */
+let findIcon: ((name: string) => Glyph | undefined) | undefined
+export function lookUpIconsWith(find: (name: string) => Glyph | undefined): void {
+  findIcon = find
+}
+/** An icon of the app's own set keeps its name; another the server can find is kept with its shape. */
+function iconFields(name: unknown): { icon?: string; glyph?: Glyph } {
+  if (typeof name !== 'string' || !name.trim()) return {}
+  const own = name.trim().toLowerCase().replace(/[\s_]+/g, '-')
+  if (own in ICONS) return { icon: own }
+  const found = findIcon?.(name)
+  return found ? { icon: own, glyph: found } : {}
+}
+/** A card's icon must be drawable: one of the app's, or one that comes with its shape. */
+const drawable = (el: { icon?: string; glyph?: Glyph }) => !el.icon || el.icon in ICONS || Boolean(el.glyph)
 
 /** A small badge on a shape's corner: done/working, failed/blocked, a question, a warning. */
 export const MARKS = ['ok', 'no', 'ask', 'warn'] as const
@@ -119,9 +168,13 @@ const bar = z.union([
 const moment = z.object({ at: z.coerce.string(), label: z.coerce.string().default('') })
 
 export const ElementSchema = z.discriminatedUnion('kind', [
-  z.object({ ...common, kind: z.literal('box'), w: z.number().min(60).max(400).default(170), h: z.number().min(40).max(300).default(110), icon, mark, chip }),
-  z.object({ ...common, kind: z.literal('circle'), r: z.number().min(20).max(150).default(55), icon, mark, chip }),
-  z.object({ ...common, kind: z.literal('icon'), icon: z.string().refine((n) => n in ICONS, 'unknown icon'), size: z.number().min(24).max(200).default(72), mark, chip }),
+  z
+    .object({ ...common, kind: z.literal('box'), w: z.number().min(60).max(400).default(170), h: z.number().min(40).max(300).default(110), icon, glyph, mark, chip })
+    .refine(drawable, { message: 'unknown icon', path: ['icon'] }),
+  z.object({ ...common, kind: z.literal('circle'), r: z.number().min(20).max(150).default(55), icon, glyph, mark, chip }).refine(drawable, { message: 'unknown icon', path: ['icon'] }),
+  z
+    .object({ ...common, kind: z.literal('icon'), icon: z.string(), glyph, size: z.number().min(24).max(200).default(72), mark, chip })
+    .refine(drawable, { message: 'unknown icon', path: ['icon'] }),
   z.object({ ...common, kind: z.literal('dot'), r: z.number().min(4).max(30).default(10) }),
   z.object({
     ...common,
@@ -327,6 +380,8 @@ export interface Scene {
   format?: Format
   /** How it is drawn; chalk when unset. Changes nothing about layout or timing. */
   look?: Look
+  /** Who it is for: sets the voice's speed and the rest after each step; "some" when unset. */
+  level?: Level
   /** Keyframes edited in Theatre Studio; when present they replace the ones derived from the beats. */
   keys?: Key[]
   /** Derived from the beats by finalizeScene, kept for the player and transcript. */
@@ -467,9 +522,10 @@ function normalizeFields(kind: string, written: Record<string, unknown>): Record
       return art in ICONS ? { ...fields, kind: 'icon', icon: art, label, size: 96 } : { ...fields, kind: 'box', label }
     }
     case 'icon': {
-      // An icon the library does not have: the drawing of that name, or a card with its label.
+      // An icon the app does not have: one from the full Lucide set, the drawing of that name, or a card with its label.
       const name = String(pick('icon', 'name') ?? '')
-      if (name in ICONS) return { ...fields, kind, icon: name, mark: pick('mark', 'status', 'badge'), chip: pick('chip', 'tag', 'detail') }
+      const found = iconFields(name)
+      if (found.icon) return { ...fields, kind, ...found, mark: pick('mark', 'status', 'badge'), chip: pick('chip', 'tag', 'detail') }
       const label = fields.label ?? name.replace(/[-_]+/g, ' ')
       return name in ILLUSTRATIONS ? { ...fields, kind: 'illustration', art: name, label } : { ...fields, kind: 'box', icon: undefined, label }
     }
@@ -485,6 +541,10 @@ function normalizeFields(kind: string, written: Record<string, unknown>): Record
       return { ...fields, kind, items: pick('items', 'tabs', 'options', 'labels'), current: pick('current', 'active', 'selected') }
     case 'chain':
       return { ...fields, kind, parts: pick('parts', 'steps', 'items') }
+    case 'box':
+    case 'circle':
+      // A card keeps an icon it can draw, and loses one it cannot rather than the whole card.
+      return { ...fields, kind, icon: undefined, glyph: undefined, ...iconFields(fields.icon), mark: pick('mark', 'status', 'badge'), chip: pick('chip', 'tag', 'detail') }
     default:
       return { ...fields, kind, mark: pick('mark', 'status', 'badge'), chip: pick('chip', 'tag', 'detail') }
   }

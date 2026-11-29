@@ -19,7 +19,7 @@ import {
 import * as speech from '../speech'
 import { requireAccount, requireOwner, type AppEnv, type Deps } from './context'
 
-const SpeechRequestSchema = z.object({ text: z.string().min(1).max(2000), voice: z.string() })
+const SpeechRequestSchema = z.object({ text: z.string().min(1).max(2000), voice: z.string(), speed: z.number().min(0.7).max(1.3).optional() })
 
 /** The configured AI providers, and the voice. Lessons are written by jobs (./jobs.ts), which meter the model. */
 export function aiRoutes({ db, billing, providers }: Deps) {
@@ -67,11 +67,11 @@ export function aiRoutes({ db, billing, providers }: Deps) {
   app.get('/speech/voices', (c) => c.json(speech.voices()))
 
   app.post('/speech', signedIn, async (c) => {
-    const { text, voice } = SpeechRequestSchema.parse(await c.req.json())
+    const { text, voice, speed } = SpeechRequestSchema.parse(await c.req.json())
     if (speech.isPremium(voice) && !(await hasFeature(billing, c.var.account.workspaceId, 'premiumVoices'))) {
       throw new HTTPException(402, { message: `Premium voices are part of the ${planFor('premiumVoices').name} plan.` })
     }
-    return c.json(await speech.speak(text, voice))
+    return c.json(await speech.speak(text, voice, speed))
   })
 
   // Clips are named by the hash of their voice and text: unguessable, and they never change.

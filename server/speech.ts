@@ -80,9 +80,13 @@ export const clipFile = (name: string) => {
   return join(clipsDir(), name)
 }
 
-export async function speak(text: string, voice: string): Promise<SpeechClip> {
+/** `speed` is the lesson's pace (1 is the voice's own; slower for someone new to the topic). */
+export async function speak(text: string, voice: string, speed = 1): Promise<SpeechClip> {
   if (!voices().some((v) => v.id === voice)) throw new HTTPException(400, { message: `Unknown voice: ${voice}` })
-  const name = `${createHash('sha256').update(`${voice}\n${text}`).digest('hex').slice(0, 16)}.wav`
+  const pace = Math.min(1.3, Math.max(0.7, speed))
+  // The same line at another pace is another recording; at the voice's own pace the name is unchanged.
+  const key = pace === 1 ? `${voice}\n${text}` : `${voice}\n${pace}\n${text}`
+  const name = `${createHash('sha256').update(key).digest('hex').slice(0, 16)}.wav`
   const file = clipFile(name)
   const url = `/api/speech/${name}`
 
@@ -96,11 +100,11 @@ export async function speak(text: string, voice: string): Promise<SpeechClip> {
     return { url, seconds: samples.length / rate }
   }
 
-  if (isPremium(voice)) return save(await premiumSpeech(text, voice.slice('premium:'.length)), SAMPLE_RATE)
+  if (isPremium(voice)) return save(await premiumSpeech(text, voice.slice('premium:'.length), pace), SAMPLE_RATE)
 
   const run = queue.then(async () => {
     const tts = await load()
-    const audio = await tts.generate(text, { voice: voice as Voice })
+    const audio = await tts.generate(text, { voice: voice as Voice, speed: pace })
     return save(audio.audio, audio.sampling_rate)
   })
   queue = run.catch(() => {})
@@ -108,7 +112,7 @@ export async function speak(text: string, voice: string): Promise<SpeechClip> {
 }
 
 /** One line from the premium speech API, as raw 24 kHz 16-bit samples ("pcm"). */
-async function premiumSpeech(text: string, voice: string): Promise<Float32Array> {
+async function premiumSpeech(text: string, voice: string, speed: number): Promise<Float32Array> {
   const config = premiumConfig()
   if (!config) throw new HTTPException(400, { message: 'Premium voices are not set up on this server.' })
   const response = await fetch(`${config.baseUrl}/audio/speech`, {
@@ -119,6 +123,7 @@ async function premiumSpeech(text: string, voice: string): Promise<Float32Array>
       voice,
       input: text,
       response_format: 'pcm',
+      ...(speed !== 1 && { speed }),
       instructions: 'Speak like a warm, clear teacher explaining an idea step by step.',
     }),
   })
