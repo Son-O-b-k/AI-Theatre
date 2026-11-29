@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { LESSON_RULES } from '../../content/lesson-rules'
 import { planLesson } from '../ai/generate'
-import { PLAN_SYSTEM, planMessages, SCENE_SYSTEM, sceneMessages, withPictures } from '../ai/prompts'
+import { atLevel, PLAN_SYSTEM, planMessages, SCENE_SYSTEM, sceneMessages, withPictures } from '../ai/prompts'
 import type { LessonImage } from '../../shared/protocol'
 import { photoSize, withImages } from './images'
 import { sampleAt } from './sample'
@@ -408,6 +408,39 @@ describe('what a real model wrote', () => {
     const group = resolved.elements.find((el) => el.id === 'win')!
     assert.ok(frame.x1 - frame.x0 >= groupTitleWidth(group as never) * resolved.elements.find((el) => el.id === 'x')!.scale - 1)
     assert.deepEqual(geometryProblems(scene), [])
+  })
+})
+
+describe('who a lesson is for', () => {
+  const lines = [
+    { op: 'board', title: 'Sharding' },
+    { op: 'el', id: 'db', kind: 'illustration', art: 'database', label: 'One database' },
+    { op: 'beat', say: 'A database keeps all your data in one place, on one machine.', do: [{ show: 'db' }] },
+    { op: 'beat', say: 'When it grows too big, we split it into pieces called shards.', do: [{ pulse: 'db' }] },
+    { op: 'beat', say: 'Each shard is one slice of the data, kept on its own machine.', do: [{ highlight: 'db', color: 'amber' }] },
+  ]
+
+  test('for someone new, the browser voice reads slower and each step rests before the next', () => {
+    const { scene } = build(lines)
+    const usual = compile(scene)
+    const newcomer = compile({ ...scene, level: 'beginner' })
+    const expert = compile({ ...scene, level: 'expert' })
+    assert.ok(newcomer.duration > usual.duration + 2, `${newcomer.duration} vs ${usual.duration}`)
+    assert.ok(expert.duration <= usual.duration)
+    assert.deepEqual(newcomer.elements.map((el) => [el.x, el.y]), usual.elements.map((el) => [el.x, el.y]), 'nothing moves')
+  })
+
+  test('a lesson made before levels existed keeps its timing', () => {
+    const { scene } = build(lines)
+    assert.equal(compile(scene).duration, compile({ ...scene, level: 'some' }).duration)
+  })
+
+  test('the AI is told to explain every word for someone new, and to go deeper for an expert', () => {
+    const messages = [{ role: 'user' as const, content: 'Teach sharding.' }]
+    assert.match(atLevel(messages, 'beginner')[0].content, /Explain every technical word/)
+    assert.match(atLevel(messages, 'expert')[0].content, /proper terms/)
+    assert.deepEqual(atLevel(messages, 'some'), messages)
+    assert.deepEqual(atLevel(messages, undefined), messages)
   })
 })
 

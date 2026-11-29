@@ -7,7 +7,7 @@ import { chipOf, hasShapeLabel, innerIcon, LABEL_SIZE, labelOffset, labelPositio
 import { photoSize } from '../scene/images'
 import { ICON_GRID, ICONS, ILLUSTRATIONS, type ArtNode } from '../scene/library'
 import { accentFor, PALETTE } from '../scene/palette'
-import type { ElementOf, MARKS, SceneElement } from '../scene/schema'
+import type { ElementOf, Glyph, MARKS, SceneElement } from '../scene/schema'
 import { lineHeight, textWidth, wrapText } from '../scene/text'
 import { artSize, CHAIN, chainParts, chartLayout, CHART, CHIP, chipWidth, counterText, TABLE, tableLayout, TABS, tabsLayout, TIMELINE, timelineLayout } from '../scene/widgets'
 import { pathLength, reveal, roundedRect, seedOf, sketchCircle, sketchLine, sketchOutline } from './sketch'
@@ -44,16 +44,16 @@ export function buildShape(el: SceneElement, ink: Ink): Part {
     case 'box': {
       const outline = roundedRect(-el.w / 2, -el.h / 2, el.w, el.h, 18)
       root.append(create('path', { d: outline, fill: 'currentColor', 'fill-opacity': 0.14 }), create('path', { d: sketchOutline(outline, seed), ...STROKE }))
-      if (el.icon) root.append(icon(el.icon, innerIcon(el)))
+      if (el.icon) root.append(icon(el.icon, innerIcon(el), el.glyph))
       break
     }
     case 'circle':
       root.append(create('circle', { r: el.r, fill: 'currentColor', 'fill-opacity': 0.14 }), create('path', { d: sketchCircle(el.r, seed), ...STROKE }))
-      if (el.icon) root.append(icon(el.icon, innerIcon(el)))
+      if (el.icon) root.append(icon(el.icon, innerIcon(el), el.glyph))
       break
 
     case 'icon':
-      root.append(icon(el.icon, { size: el.size, y: 0 }))
+      root.append(icon(el.icon, { size: el.size, y: 0 }, el.glyph))
       break
 
     case 'dot':
@@ -170,13 +170,14 @@ export function handLettering(ink: Ink, size: number, weight: number): Attribute
   return ink.hand ? { 'font-family': MARKER_FONT, 'font-size': size * MARKER_SCALE, 'font-weight': 400, 'letter-spacing': '0.03em' } : { 'font-size': size, 'font-weight': weight }
 }
 
-function icon(name: string, { size, y }: { size: number; y: number }): SVGGElement {
+/** One of the app's icons, or one from the full Lucide set that came with the lesson (`glyph`). */
+function icon(name: string, { size, y }: { size: number; y: number }, glyph?: Glyph): SVGGElement {
   const group = create('g', {
     transform: `translate(${-size / 2} ${y - size / 2}) scale(${size / ICON_GRID})`,
     ...STROKE,
     'stroke-width': 1.6,
   })
-  for (const [tag, attributes] of ICONS[name] ?? []) group.append(create(tag as keyof SVGElementTagNameMap, attributes))
+  for (const [tag, attributes] of ICONS[name] ?? glyph ?? []) group.append(create(tag as keyof SVGElementTagNameMap, attributes as Attributes))
   return group
 }
 

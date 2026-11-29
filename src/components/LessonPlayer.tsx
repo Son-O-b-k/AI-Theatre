@@ -24,6 +24,7 @@ import {
   Square as SquareShape,
   Highlighter,
   Presentation,
+  Gauge,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type MutableRefObject, type PointerEvent } from 'react'
 import type { Brand, VoiceInfo } from '../../shared/protocol'
@@ -35,7 +36,7 @@ import { theatreProjectId, type Output } from '../project'
 import { brandResolved, brandTheatreState } from '../scene/brand'
 import { compile } from '../scene/compile'
 import { emptyScene } from '../scene/scene'
-import { FORMAT_LABELS, FORMATS, LOOK_LABELS, LOOKS, SCENE_VERSION, STAGES, type Cue, type Format, type Look, type Scene } from '../scene/schema'
+import { FORMAT_LABELS, FORMATS, LOOK_LABELS, LOOKS, paceOf, SCENE_VERSION, STAGES, type Cue, type Format, type Look, type Scene } from '../scene/schema'
 import { fromTheatreState, type TheatreState } from '../scene/theatre'
 import { mountScene, type Mounted } from '../stage/mount'
 import { Player } from '../stage/Player'
@@ -95,6 +96,17 @@ interface Props {
 const FORMAT_ICONS = { landscape: RectangleHorizontal, portrait: RectangleVertical, square: SquareShape }
 const LOOK_ICONS = { chalk: Presentation, marker: Highlighter }
 
+const SPEEDS = [0.75, 1, 1.25]
+const SPEED_KEY = 'ai-theatre:speed'
+function savedSpeed(): number {
+  try {
+    const saved = Number(localStorage.getItem(SPEED_KEY))
+    return SPEEDS.includes(saved) ? saved : 1
+  } catch {
+    return 1
+  }
+}
+
 /** Height of the control bar plus the gap above it. */
 const CONTROLS_HEIGHT = 64
 
@@ -122,6 +134,19 @@ export function LessonPlayer(props: Props) {
   const [narrate, setNarrate] = useState(true)
   const narrateRef = useRef(narrate)
   narrateRef.current = narrate
+  // How fast the viewer wants it, remembered on this browser; slows or speeds the whole chapter.
+  const [speed, setSpeedState] = useState(savedSpeed)
+  const speedRef = useRef(speed)
+  speedRef.current = speed
+  const setSpeed = (next: number) => {
+    setSpeedState(next)
+    playerRef.current?.setRate(next)
+    try {
+      localStorage.setItem(SPEED_KEY, String(next))
+    } catch {
+      // Not remembering the choice is fine.
+    }
+  }
   const [captions, setCaptions] = useState(true)
   const [fullscreen, setFullscreen] = useState(false)
 
@@ -183,6 +208,8 @@ export function LessonPlayer(props: Props) {
       mounted.sheet.project.ready,
     )
     player.setNarration(narrateRef.current)
+    player.setVoicePace(paceOf(current.scene.level).speech)
+    player.setRate(speedRef.current)
     if (current.audio) player.attachAudio(current.audio.url)
     playerRef.current = player
     mountedRef.current = mounted
@@ -513,6 +540,13 @@ export function LessonPlayer(props: Props) {
                 onSelect={() => props.onFormatChange(format)}
               >
                 {FORMAT_LABELS[format]}
+              </MenuItem>
+            ))}
+            <MenuSeparator />
+            <MenuLabel>Speed</MenuLabel>
+            {SPEEDS.map((option) => (
+              <MenuItem key={option} icon={Gauge} checked={option === speed} onSelect={() => setSpeed(option)} hint={option === 0.75 ? 'easier to follow' : undefined}>
+                {option === 1 ? 'Normal' : `${option}×`}
               </MenuItem>
             ))}
             <MenuSeparator />

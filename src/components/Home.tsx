@@ -2,6 +2,7 @@ import { ArrowRight, BookOpen } from 'lucide-react'
 import { useState } from 'react'
 import type { ProjectSummary } from '../../shared/protocol'
 import type { Mode } from '../hooks/useGenerator'
+import type { Level } from '../scene/schema'
 import { PromptBox, type ModeOption } from './PromptBox'
 import { timeAgo } from './Sidebar'
 import type { LessonImage } from '../../shared/protocol'
@@ -26,12 +27,13 @@ interface Props {
   warnings: string[]
   language: Parameters<typeof PromptBox>[0]['language']
   format: Parameters<typeof PromptBox>[0]['format']
+  level: { value: Level; onChange(value: Level): void }
   onRun(mode: Mode, prompt: string, source?: string, images?: LessonImage[]): void
   onStop(): void
   onOpen(id: string): void
 }
 
-export function Home({ recent, busy, status, warnings, language, format, onRun, onStop, onOpen }: Props) {
+export function Home({ recent, busy, status, warnings, language, format, level, onRun, onStop, onOpen }: Props) {
   // The landing page hands over a question as ?q=.
   const [prompt, setPrompt] = useState(() => new URLSearchParams(location.search).get('q') ?? '')
   const [mode, setMode] = useState<Mode>('teach')
@@ -58,6 +60,7 @@ export function Home({ recent, busy, status, warnings, language, format, onRun, 
           warnings={warnings}
           language={language}
           format={format}
+          level={{ ...level, modes: ['teach', 'scene'] }}
           onSubmit={onRun}
           onStop={onStop}
         />
@@ -90,7 +93,7 @@ export function Home({ recent, busy, status, warnings, language, format, onRun, 
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{project.name}</span>
                     <span className="block text-xs text-faint">
-                      {project.outputCount} chapters · {timeAgo(project.updatedAt)}
+                      {project.outputCount} {project.outputCount === 1 ? 'chapter' : 'chapters'} · {timeAgo(project.updatedAt)}
                     </span>
                   </span>
                   <ArrowRight className="size-4 text-faint transition group-hover:translate-x-0.5 group-hover:text-ink" />

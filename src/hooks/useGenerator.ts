@@ -8,7 +8,7 @@ import type { Delivery, JobEvent, JobMode, LessonImage, ModelTarget } from '../.
 import { api } from '../api'
 import { record, unrecorded, withNarration } from '../narration'
 import { inLessonLook, retimed, titleFrom, type Output, type Project } from '../project'
-import type { Format, Scene } from '../scene/schema'
+import { paceOf, type Format, type Level, type Scene } from '../scene/schema'
 
 export type Mode = JobMode
 
@@ -123,16 +123,16 @@ export function useGenerator({ target, voice, project, output, create, update, s
   )
 
   const run = useCallback(
-    async (mode: Mode, prompt: string, language: string, format: Format, source?: string, images?: LessonImage[]) => {
+    async (mode: Mode, prompt: string, language: string, format: Format, level: Level, source?: string, images?: LessonImage[]) => {
       setWarnings([])
       starting.current = true
       try {
         let forProject = project?.id
         if (mode === 'teach' || !project) {
           forProject = (await create(titleFrom(prompt))).id
-          update((created) => ({ ...created, language, format }))
+          update((created) => ({ ...created, language, format, level }))
         }
-        const request = { mode, prompt, projectId: forProject!, ...target, voice, language, format, source: mode === 'refine' ? undefined : source, images, output: mode === 'refine' ? output : undefined }
+        const request = { mode, prompt, projectId: forProject!, ...target, voice, language, format, level, source: mode === 'refine' ? undefined : source, images, output: mode === 'refine' ? output : undefined }
         const { id } = await api.startJob(request)
         const job = follow(id, forProject!)
         starting.current = false
@@ -181,7 +181,7 @@ export function useGenerator({ target, voice, project, output, create, update, s
           const lines = unrecorded(chapter.scene, voice)
           const label = chapters.length > 1 ? `Recording chapter ${index + 1}/${chapters.length}` : 'Recording'
           setStatus(`${label}…`)
-          const speak = (line: string) => api.speak(line, voice, abort.signal)
+          const speak = (line: string) => api.speak(line, voice, abort.signal, paceOf(chapter.scene.level).speech)
           const clips = await record(lines, speak, abort.signal, (i) => setStatus(`${label}: line ${i + 1}/${lines.length}`))
           update(narrateOutput(chapter.id, voice, clips))
         }

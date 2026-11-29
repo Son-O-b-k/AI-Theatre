@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import { z } from 'zod'
 import { MAX_LESSON_IMAGES, MAX_SOURCE_CHARS, type JobEvent } from '../../shared/protocol'
-import { FORMATS, IMAGE_URL } from '../../src/scene/schema'
+import { FORMATS, IMAGE_URL, LEVELS } from '../../src/scene/schema'
 
 const LessonImageSchema = z.object({
   id: z.string().regex(/^[\w-]{1,24}$/),
@@ -31,6 +31,7 @@ export const JobRequestSchema = z.object({
   output: z.unknown().optional(),
   language: z.string().optional(),
   format: z.enum(FORMATS).optional(),
+  level: z.enum(LEVELS).optional(),
   source: z.string().trim().max(MAX_SOURCE_CHARS + 1000).optional(),
   images: z.array(LessonImageSchema).max(MAX_LESSON_IMAGES).optional(),
 })

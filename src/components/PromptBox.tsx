@@ -2,7 +2,7 @@ import { ArrowUp, FileText, Film, Globe, GraduationCap, ImagePlus, Loader2, Pape
 import { useLayoutEffect, useRef, useState } from 'react'
 import { DEFAULT_LANGUAGE, LANGUAGES } from '../../shared/languages'
 import { MAX_LESSON_IMAGES, MAX_SOURCE_CHARS, type LessonImage, type SourceText } from '../../shared/protocol'
-import { FORMAT_LABELS, FORMATS, type Format } from '../scene/schema'
+import { FORMAT_LABELS, FORMATS, LEVEL_LABELS, LEVELS, type Format, type Level } from '../scene/schema'
 import { api } from '../api'
 import type { Mode } from '../hooks/useGenerator'
 import { PictureChips, PictureDialog } from './PicturePicker'
@@ -52,6 +52,8 @@ interface Props {
   language?: { value: string; onChange(value: string): void; locked: boolean; available: boolean }
   /** The shape of a new lesson's video, shown for new lessons. */
   format?: { value: Format; onChange(value: Format): void }
+  /** Who a new lesson is for, shown with the modes in `modes` (a new lesson, and a scene outside a lesson). */
+  level?: { value: Level; onChange(value: Level): void; modes: Mode[] }
   /**
    * `source` is the text of a document to teach from, attached for new lessons and chapters;
    * `images` are the creator's pictures the lesson may show.
@@ -73,6 +75,7 @@ export function PromptBox({
   disabled,
   language,
   format,
+  level,
   onSubmit,
   onStop,
 }: Props) {
@@ -244,6 +247,28 @@ export function PromptBox({
                 {FORMATS.map((option) => (
                   <option key={option} value={option}>
                     {FORMAT_LABELS[option]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {level && level.modes.includes(current.mode) && (
+            <label
+              className="flex h-8 items-center gap-1.5 rounded-lg border border-line px-2 text-[13px] text-dim transition focus-within:border-accent/60 hover:border-line-strong hover:text-ink"
+              title="Who the lesson is for: someone new gets every word explained and a slower voice"
+            >
+              <GraduationCap className="size-3.5 shrink-0" />
+              <select
+                value={level.value}
+                onChange={(e) => level.onChange(e.target.value as Level)}
+                disabled={busy}
+                aria-label="Who it is for"
+                className="cursor-pointer bg-transparent outline-none"
+              >
+                {LEVELS.map((option) => (
+                  <option key={option} value={option}>
+                    {LEVEL_LABELS[option]}
                   </option>
                 ))}
               </select>

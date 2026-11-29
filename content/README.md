@@ -42,6 +42,8 @@ Longer lessons use more of a plan's monthly allowance, because usage is measured
 }
 ```
 
+These are the icons the AI is shown. It may also name any other Lucide icon (about 2,000): the server looks it up (`server/icons.ts`, which also knows names models tend to use, like "ram" for memory-stick) and keeps its shape in the lesson, so viewers never download the whole set. An icon it cannot find leaves the card without an icon.
+
 To add one, find it on lucide.dev, copy its name, and add a line. Keep names short and obvious;
 the AI picks icons by name. Lucide is ISC-licensed, so no credit is needed per icon.
 

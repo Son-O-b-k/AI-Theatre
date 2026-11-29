@@ -4,7 +4,7 @@ import type { ChatMessage, LessonImage } from '../../shared/protocol'
 import { ICON_NAMES, ILLUSTRATION_NAMES, ILLUSTRATIONS } from '../scene/library'
 import { PALETTE } from '../scene/palette'
 import { sceneToLines } from '../scene/scene'
-import { SCENE_VERSION, type Format, type Scene } from '../scene/schema'
+import { SCENE_VERSION, type Format, type Level, type Scene } from '../scene/schema'
 
 export interface Chapter {
   title: string
@@ -68,7 +68,7 @@ Optional "chip":"Acme · 50" on a box, circle, icon or illustration puts a small
 Optional "level":0.2 on an illustration shows it filled to that level (0 to 1): a database filling with data, a battery charging, a tank of water. Change it with the "fill" action.
 Optional "blocked":true on a link puts a ✗ on it: a connection that does not get through.
 Every shape needs a short label (1 to ${labelWords} words). Optional "color": ${Object.keys(PALETTE).join(', ')}. Use one colour per concept and keep it.
-Icons: ${ICON_NAMES.join(', ')}.${illustrationList}
+Icons: ${ICON_NAMES.join(', ')}. Any other icon name from lucide.dev works too (e.g. memory-stick, hard-drive, router); prefer the listed ones.${illustrationList}
 
 EXAMPLE OF AN ARRANGEMENT
 {"op":"board","title":"A proxy picks the shard"}
@@ -228,6 +228,25 @@ Build up: show the picture, then pins one by one as the narration names them, zo
 }
 
 /** Asks for the lesson in another language; ids and JSON stay English so parsing is unchanged. */
+const LEVEL_NOTES: Record<Level, string> = {
+  beginner: `The learner is new to this topic and does not know its words yet.
+- Explain every technical word the first time it appears, in everyday words, before relying on it ("a shard is one slice of the data, kept on its own machine"). Prefer the everyday word when there is one.
+- Never use an abbreviation or jargon without saying what it means (not "p99 latency", but "how long the slowest requests take").
+- Give one everyday comparison for each new idea (a filing cabinet split into drawers, a queue at a shop).
+- Short sentences: one idea each, under 20 words. Build up slowly; never assume the learner already knows a step.
+- Use your usual number of beats or a few more, rather than packing several ideas into one.`,
+  some: '',
+  expert: `The learner already works with this topic. Use its proper terms without defining the basics, go further into how it works and its trade-offs, and keep the narration brisk.`,
+}
+
+/** Tells the model who the lesson is for: how much to explain, and in which words. */
+export function atLevel(messages: ChatMessage[], level: Level | undefined): ChatMessage[] {
+  const note = LEVEL_NOTES[level ?? 'some']
+  if (!note) return messages
+  const last = messages[messages.length - 1]
+  return [...messages.slice(0, -1), { ...last, content: `${last.content}\n\n${note}` }]
+}
+
 export function inLanguage(messages: ChatMessage[], language: string): ChatMessage[] {
   if (language === DEFAULT_LANGUAGE) return messages
   const last = messages[messages.length - 1]

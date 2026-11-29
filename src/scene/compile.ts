@@ -9,7 +9,7 @@ import { photoSize, spotIn } from './images'
 import { layoutBoard, type Placement } from './layout'
 import { tabIndex } from './widgets'
 import { MARKER_BACKGROUND, THEME, toHex } from './palette'
-import { stageOf, type Action, type ElementOf, type AnimatedProp, type Beat, type Cue, type ElementKind, type Key, type Scene, type SceneElement, type StageFrame, type Visual } from './schema'
+import { paceOf, stageOf, type Action, type ElementOf, type AnimatedProp, type Beat, type Cue, type ElementKind, type Key, type Scene, type SceneElement, type StageFrame, type Visual } from './schema'
 
 export interface Resolved {
   /** The stage's size and safe area, from the scene's format. */
@@ -48,6 +48,7 @@ const easeInOut = (u: number) => (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 
 
 export function compile(scene: Scene): Resolved {
   const stage = stageOf(scene.format)
+  const pace = paceOf(scene.level)
   const { elements, positions } = place(scene, stage)
   const byId = new Map(elements.map((el) => [el.id, el]))
   const state = new Map(elements.map((el) => [el.id, { ...visualOf(el) }]))
@@ -266,7 +267,8 @@ export function compile(scene: Scene): Resolved {
       dimmed.clear()
     }
 
-    const speech = beat.audio?.seconds ?? speechSeconds(beat.say)
+    // A recording is already at the lesson's pace; the browser voice speaks at it.
+    const speech = beat.audio?.seconds ?? speechSeconds(beat.say) / pace.speech
     const stagger = beat.actions.length > 1 ? Math.min(1, Math.max(0.3, speech / (beat.actions.length + 1))) : 0
     let end = t + Math.max(speech, MIN_BEAT)
     beat.actions.forEach((action, i) => {
@@ -274,7 +276,7 @@ export function compile(scene: Scene): Resolved {
       end = Math.max(end, at + run(action, at, board))
     })
     if (beat.say) cues.push({ t: round(t), text: beat.say, ...(beat.audio && { audio: beat.audio.url }) })
-    t = end + BEAT_GAP + (beat.hold ?? 0)
+    t = end + BEAT_GAP + pace.rest + (beat.hold ?? 0)
   }
 
   return {

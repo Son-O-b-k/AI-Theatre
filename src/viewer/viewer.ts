@@ -4,7 +4,7 @@
 import type { ViewerLesson } from '../../shared/protocol'
 import { brandResolved, brandTheatreState } from '../scene/brand'
 import { compile } from '../scene/compile'
-import { stageOf, type Scene } from '../scene/schema'
+import { paceOf, stageOf, type Scene } from '../scene/schema'
 import type { TheatreState } from '../scene/theatre'
 import { theatreProjectId } from '../project'
 import { mountScene, type Mounted } from '../stage/mount'
@@ -137,6 +137,7 @@ export function mountViewer(container: HTMLElement, lesson: ViewerLesson, option
       },
     }, mounted.sheet.project.ready)
     player.setNarration(narrate)
+    player.setVoicePace(paceOf(withUrls.level).speech)
     soundtrack = chapter.soundtrack ? new Audio(resolveUrl(chapter.soundtrack)) : null
     title.textContent = chapters.length > 1 ? `${i + 1}/${chapters.length} · ${chapter.title}` : chapter.title
     prev.disabled = i === 0

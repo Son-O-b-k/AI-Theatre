@@ -1,6 +1,6 @@
 import { compile } from './scene/compile'
 import { finalizeScene } from './scene/scene'
-import { DEFAULT_FORMAT, SCENE_VERSION, type Format, type Look, type Scene } from './scene/schema'
+import { DEFAULT_FORMAT, SCENE_VERSION, type Format, type Level, type Look, type Scene } from './scene/schema'
 import { toTheatreState, type TheatreState } from './scene/theatre'
 
 export interface Turn {
@@ -32,6 +32,8 @@ export interface Project {
   format?: Format
   /** How its chapters are drawn (chalkboard or marker); chalkboard when unset. */
   look?: Look
+  /** Who it is for, so new chapters explain and speak the same way; "some" when unset. */
+  level?: Level
   outputs: Output[]
 }
 
