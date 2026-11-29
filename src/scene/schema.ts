@@ -365,7 +365,15 @@ export function parseOp(raw: unknown): SceneOp {
       const kind = normalizeKind(written, rest)
       if (kind === 'link') return { op: 'link', link: LinkSchema.parse(rest) }
       const fields = String(written).toLowerCase() === 'window' && !rest.style ? { ...rest, style: 'window' } : rest
-      return { op: 'el', element: ElementSchema.parse(normalizeFields(kind, fields)) }
+      try {
+        return { op: 'el', element: ElementSchema.parse(normalizeFields(kind, fields)) }
+      } catch (error) {
+        // Something it could not read (a field of the wrong shape): keep the thing, as a labelled card.
+        const label = [fields.label, fields.text, fields.title].find((value) => typeof value === 'string' && value.trim())
+        const box = label ? ElementSchema.safeParse({ id: fields.id, kind: 'box', label, color: fields.color, place: withPlace(fields).place }) : null
+        if (box?.success) return { op: 'el', element: box.data }
+        throw error
+      }
     }
     case 'link':
       return { op, link: LinkSchema.parse(rest) }
@@ -457,6 +465,13 @@ function normalizeFields(kind: string, written: Record<string, unknown>): Record
       if (art in ILLUSTRATIONS) return { ...fields, kind, art, mark: pick('mark', 'status', 'badge'), chip: pick('chip', 'tag', 'detail'), level: pick('level', 'fill', 'full') }
       const label = fields.label ?? art.replace(/[-_]+/g, ' ')
       return art in ICONS ? { ...fields, kind: 'icon', icon: art, label, size: 96 } : { ...fields, kind: 'box', label }
+    }
+    case 'icon': {
+      // An icon the library does not have: the drawing of that name, or a card with its label.
+      const name = String(pick('icon', 'name') ?? '')
+      if (name in ICONS) return { ...fields, kind, icon: name, mark: pick('mark', 'status', 'badge'), chip: pick('chip', 'tag', 'detail') }
+      const label = fields.label ?? name.replace(/[-_]+/g, ' ')
+      return name in ILLUSTRATIONS ? { ...fields, kind: 'illustration', art: name, label } : { ...fields, kind: 'box', icon: undefined, label }
     }
     case 'chart':
       return { ...fields, kind, bars: pick('bars', 'data', 'values', 'items') }

@@ -17,7 +17,7 @@
 import { bounds, LINK_LABEL_SIZE, linkGeometry, placedGroup, type Placed, type Rect } from './geometry'
 import { SIDES, STAGES, type Board, type Element, type ElementOf, type Layout, type Side, type StageFrame } from './schema'
 import { textWidth } from './text'
-import { GROUP } from './widgets'
+import { GROUP, groupTitleWidth } from './widgets'
 
 export interface Placement {
   x: number
@@ -62,7 +62,10 @@ export function layoutBoard(board: Board, elements: Element[], stage: StageFrame
     const members = shapes.filter((shape) => group.contains.includes(shape.id) && !groupOf.has(shape.id))
     if (members.length === 0) continue
     members.forEach((member) => groupOf.set(member.id, group.id))
-    blocks.set(group.id, arrangeGroup(members, links, relations(members, links, false, (id) => id)))
+    const block = arrangeGroup(members, links, relations(members, links, false, (id) => id))
+    // Room for the frame's title, whatever is inside.
+    block.size.width = Math.max(block.size.width, groupTitleWidth(group))
+    blocks.set(group.id, block)
   }
   const isPlaced = new Set([...shapes.map((shape) => shape.id), ...blocks.keys()])
   const top = elements.filter((el) => isPlaced.has(el.id) && !groupOf.has(el.id))

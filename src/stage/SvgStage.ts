@@ -217,7 +217,7 @@ export class SvgStage {
   private drawGroup(node: StageNode): void {
     const el = node.el as ElementOf<'group'>
     const members = el.contains.map((id) => this.placements.get(id)).filter((placed): placed is Placed => Boolean(placed))
-    const frame = groupFrame(members)
+    const frame = groupFrame(members, el)
     if (!frame || !node.stroke) return
     const scale = members[0].scale
     // Arrows to the group end at its frame.

@@ -12,6 +12,8 @@ import { sampleAt } from './sample'
 import { BROWSER_VOICE, unrecorded, withNarration } from '../narration'
 import { editNarration, newOutput } from '../project'
 import { checkScene } from './check'
+import { placedGroup } from './geometry'
+import { groupTitleWidth } from './widgets'
 import { addAction, describeAction, insertBeat, removeAction, removeElement, updateElement } from './edit'
 import { compile, speechSeconds } from './compile'
 import { applyOp, emptyScene, finalizeScene, sceneToLines } from './scene'
@@ -361,6 +363,51 @@ describe('tabs, steps, tags, levels and the marker look', () => {
     assert.ok(styled.outputs[0].scene.keys, 'fine-tuned motion is kept')
     assert.equal(styled.outputs[0].revision, output.revision + 1, 'drawn again by the player')
     assert.equal(inLessonLook(styled, output).scene.look, 'marker', 'a new chapter follows the lesson')
+  })
+})
+
+describe('what a real model wrote', () => {
+  test('hiding a shape hides the arrows to it, so none points at nothing', () => {
+    const { scene } = build([
+      { op: 'board' },
+      { op: 'el', id: 'a', kind: 'box', label: 'Directory' },
+      { op: 'el', id: 'b', kind: 'illustration', art: 'database', label: 'Node A', below: 'a' },
+      { op: 'link', id: 'ab', from: 'a', to: 'b' },
+      { op: 'beat', say: 'The directory sends you to node A.', do: [{ show: ['a', 'b', 'ab'] }] },
+      { op: 'beat', say: 'Now forget the node.', do: [{ hide: 'b' }] },
+    ])
+    const resolved = compile(scene)
+    const last = (id: string) => resolved.keys.filter((key) => key.el === id && key.prop === 'opacity').at(-1)!.v
+    assert.equal(last('b'), 0)
+    assert.equal(last('ab'), 0)
+    assert.equal(last('a'), 1)
+  })
+
+  test('an icon the library lacks becomes the drawing of that name, or a card with its label', () => {
+    const { scene, warnings } = build([
+      { op: 'board' },
+      { op: 'el', id: 'w', kind: 'icon', icon: 'memory-stick', label: 'RAM full' },
+      { op: 'el', id: 'd', kind: 'icon', icon: 'network-switch', label: 'Orders' },
+      { op: 'el', id: 'odd', kind: 'box', label: 'Odd one', w: 'wide' },
+      { op: 'beat', say: 'Look.', do: [{ show: ['w', 'd', 'odd'] }] },
+    ])
+    assert.deepEqual(warnings, [])
+    const kinds = Object.fromEntries(scene.elements.map((el) => [el.id, [el.kind, el.label]]))
+    assert.deepEqual(kinds, { w: ['box', 'RAM full'], d: ['illustration', 'Orders'], odd: ['box', 'Odd one'] })
+  })
+
+  test('a frame is never narrower than its title', () => {
+    const { scene } = build([
+      { op: 'board' },
+      { op: 'el', id: 'x', kind: 'icon', icon: 'file', label: 'x' },
+      { op: 'el', id: 'win', kind: 'window', label: 'A rather long directory service name', contains: ['x'] },
+      { op: 'beat', say: 'Look.', do: [{ show: 'win' }] },
+    ])
+    const resolved = compile(scene)
+    const frame = placedGroup(resolved.elements.find((el) => el.id === 'win')!, [{ el: resolved.elements.find((el) => el.id === 'x')!, ...resolved.elements.find((el) => el.id === 'x')! }])!.frame!
+    const group = resolved.elements.find((el) => el.id === 'win')!
+    assert.ok(frame.x1 - frame.x0 >= groupTitleWidth(group as never) * resolved.elements.find((el) => el.id === 'x')!.scale - 1)
+    assert.deepEqual(geometryProblems(scene), [])
   })
 })
 

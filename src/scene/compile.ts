@@ -76,9 +76,16 @@ export function compile(scene: Scene): Resolved {
         for (const id of action.ids) show(id, t, action.fx)
         return Math.max(...action.ids.map((id) => entranceTime(byId.get(id), action.fx)))
 
-      case 'hide':
-        for (const id of action.ids) tween(id, 'opacity', t, t + DURATION.hide, 0)
+      case 'hide': {
+        // An arrow to something hidden would point at nothing: it goes too.
+        const gone = new Set(action.ids)
+        const attached = visible(board).filter((id) => {
+          const el = byId.get(id)
+          return el?.kind === 'link' && (gone.has(el.from) || gone.has(el.to))
+        })
+        for (const id of [...action.ids, ...attached]) tween(id, 'opacity', t, t + DURATION.hide, 0)
         return DURATION.hide
+      }
 
       case 'focus': {
         const focused = new Set(action.ids)
