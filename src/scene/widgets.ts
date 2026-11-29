@@ -113,6 +113,16 @@ export function tableLayout(el: ElementOf<'table'>): { columns: number[]; width:
 /** Space between a group's frame and the shapes inside, and the room its label takes at the top. */
 export const GROUP = { pad: 26, label: 42, text: 25 } as const
 
+/** How wide a frame must be for its title: set at the left of a zone, centred between the dots on a window. */
+export function groupTitleWidth(el: ElementOf<'group'>): number {
+  if (!el.label) return 0
+  if (el.style === 'window') {
+    const size = GROUP.text * 0.8
+    return textWidth(el.label.toUpperCase(), size) * 1.1 + el.label.length * size * 0.12 + 2 * 84
+  }
+  return textWidth(el.label, GROUP.text) * 1.05 + 44
+}
+
 // ── Tabs ────────────────────────────────────────────────────────────────────
 
 export const TABS = { text: 19, height: 46, pad: 22, gap: 14, dot: 5 } as const

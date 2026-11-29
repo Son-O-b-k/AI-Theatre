@@ -24,6 +24,8 @@ export function AccountGate() {
   const [link, setLink] = useState(readLink)
   const [invitation, setInvitation] = useState<InvitationDetails | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  /** A link that did not work (expired, already used): said as a problem, not as good news. */
+  const [failure, setFailure] = useState<string | null>(null)
   /** Set when single sign-on sent the person back with an error. */
   const [ssoError] = useState(() => {
     const error = new URLSearchParams(location.search).get('sso_error')
@@ -33,10 +35,11 @@ export function AccountGate() {
   /** Links are single-use; this keeps a link from being used twice (React may run effects twice). */
   const used = useRef(false)
 
-  const finish = (text: string) => {
+  const finish = (text: string, failed = false) => {
     leaveLink()
     setLink(null)
-    setNotice(text)
+    if (failed) setFailure(text)
+    else setNotice(text)
     refresh()
   }
 
@@ -46,7 +49,7 @@ export function AccountGate() {
     used.current = true
     api.verifyEmail(link.token).then(
       () => finish('Thanks, your email address is confirmed.'),
-      (error) => finish(message(error)),
+      (error) => finish(message(error), true),
     )
   }, [link])
 
@@ -54,14 +57,14 @@ export function AccountGate() {
   useEffect(() => {
     if (link?.kind !== 'invite' || account === undefined) return
     if (account === null) {
-      api.invitation(link.token).then(setInvitation, (error) => finish(message(error)))
+      api.invitation(link.token).then(setInvitation, (error) => finish(message(error), true))
       return
     }
     if (used.current) return
     used.current = true
     api.acceptInvitation(link.token).then(
       () => finish('Welcome to the team! You are now working in its library.'),
-      (error) => finish(message(error)),
+      (error) => finish(message(error), true),
     )
   }, [link, account])
 
@@ -72,5 +75,5 @@ export function AccountGate() {
     return <SignIn onSubmit={signIn} onForgot={api.forgotPassword} invitation={invitation ?? undefined} initialError={ssoError} />
   }
   if (link?.kind === 'invite') return null
-  return <App account={account} onAccountChange={refresh} onSignOut={signOut} initialNotice={notice} />
+  return <App account={account} onAccountChange={refresh} onSignOut={signOut} initialNotice={notice} initialError={failure} />
 }

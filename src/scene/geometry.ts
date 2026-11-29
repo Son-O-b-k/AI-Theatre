@@ -4,7 +4,7 @@
 import type { Element, ElementOf } from './schema'
 import { lineHeight, textWidth, wrapText } from './text'
 import { photoSize } from './images'
-import { artSize, chainExtent, CHART, CHIP, chipWidth, counterExtent, GROUP, tableLayout, tabsLayout, timelineExtent } from './widgets'
+import { artSize, chainExtent, CHART, CHIP, chipWidth, counterExtent, GROUP, groupTitleWidth, tableLayout, tabsLayout, timelineExtent } from './widgets'
 
 export interface Point {
   x: number
@@ -150,22 +150,25 @@ export function chipOf(el: Element): { text: string; y: number } | null {
 }
 
 /** The frame drawn around a group's members: around them all, with room for the title at the top. */
-export function groupFrame(members: Placed[]): Rect | null {
+export function groupFrame(members: Placed[], group?: Element): Rect | null {
   const rects = members.map(bounds).filter((rect): rect is Rect => Boolean(rect))
   if (rects.length === 0) return null
   const scale = members[0].scale
   const pad = GROUP.pad * scale
-  return {
+  const frame = {
     x0: Math.min(...rects.map((r) => r.x0)) - pad,
     y0: Math.min(...rects.map((r) => r.y0)) - pad - GROUP.label * scale,
     x1: Math.max(...rects.map((r) => r.x1)) + pad,
     y1: Math.max(...rects.map((r) => r.y1)) + pad,
   }
+  // Never narrower than its title.
+  const short = (group?.kind === 'group' ? groupTitleWidth(group) * scale : 0) - (frame.x1 - frame.x0)
+  return short > 0 ? { ...frame, x0: frame.x0 - short / 2, x1: frame.x1 + short / 2 } : frame
 }
 
 /** A group placed as an arrow end: its frame, around wherever its members are. */
 export function placedGroup(group: Element, members: Placed[]): Placed | null {
-  const frame = groupFrame(members)
+  const frame = groupFrame(members, group)
   return frame ? { el: group, x: (frame.x0 + frame.x1) / 2, y: (frame.y0 + frame.y1) / 2, scale: 1, frame } : null
 }
 

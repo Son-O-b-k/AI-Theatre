@@ -82,10 +82,11 @@ interface Props {
   onSignOut(): void
   /** A message to show on arrival, e.g. after confirming an email. */
   initialNotice: string | null
+  initialError?: string | null
 }
 
-export function App({ account, onAccountChange, onSignOut, initialNotice }: Props) {
-  const [error, setError] = useState<string | null>(null)
+export function App({ account, onAccountChange, onSignOut, initialNotice, initialError }: Props) {
+  const [error, setError] = useState<string | null>(initialError ?? null)
   /** The last error was the plan's limit: offer the plans next to it. */
   const [limitReached, setLimitReached] = useState(false)
   const [notice, setNotice] = useState<string | null>(initialNotice)
