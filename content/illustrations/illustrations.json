@@ -1,4 +1,13 @@
 {
+  "animal-cell": {
+    "about": "an animal cell: membrane, nucleus and mitochondria",
+    "tags": [
+      "science",
+      "biology",
+      "cells"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
   "atom": {
     "about": "an atom: nucleus of protons and neutrons with electrons on three orbits",
     "tags": [
@@ -17,6 +26,41 @@
     ],
     "credit": "Original drawing for AI Theatre"
   },
+  "battery": {
+    "about": "a battery, mostly charged: energy stored, power, charging",
+    "tags": [
+      "science",
+      "energy",
+      "electricity"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "bicycle": {
+    "about": "a bicycle",
+    "tags": [
+      "everyday",
+      "transport",
+      "exercise"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "book": {
+    "about": "an open book: reading, learning, knowledge, a record",
+    "tags": [
+      "everyday",
+      "education",
+      "learning"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "briefcase": {
+    "about": "a briefcase: work, a job, business",
+    "tags": [
+      "business",
+      "work"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
   "browser": {
     "about": "a web browser window showing a web page or web app",
     "tags": [
@@ -24,6 +68,43 @@
       "web",
       "software",
       "apps"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "builder": {
+    "about": "a builder in a hard hat and safety vest: construction, labour, a worker",
+    "tags": [
+      "people",
+      "work",
+      "construction"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "bus": {
+    "about": "a bus seen from the side: public transport",
+    "tags": [
+      "everyday",
+      "transport",
+      "city"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "calendar": {
+    "about": "a calendar page with one day marked: a date, a deadline, planning",
+    "tags": [
+      "everyday",
+      "time",
+      "planning"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "car": {
+    "about": "a car seen from the side",
+    "tags": [
+      "everyday",
+      "transport",
+      "travel",
+      "vehicles"
     ],
     "credit": "Original drawing for AI Theatre"
   },
@@ -47,6 +128,14 @@
     ],
     "credit": "Original drawing for AI Theatre"
   },
+  "clock": {
+    "about": "an alarm clock: time, schedules, waiting, deadlines",
+    "tags": [
+      "everyday",
+      "time"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
   "cloud": {
     "about": "the cloud: a cloud with arrows for data going up and down",
     "tags": [
@@ -54,6 +143,32 @@
       "servers",
       "storage",
       "networks"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "coins": {
+    "about": "a stack of coins and one coin: money, savings, value",
+    "tags": [
+      "business",
+      "money",
+      "finance"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "conversation": {
+    "about": "two people talking, with a speech bubble: a conversation, a meeting, communication",
+    "tags": [
+      "people",
+      "communication"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "credit-card": {
+    "about": "a bank card: paying, credit, debt, online payments",
+    "tags": [
+      "business",
+      "money",
+      "finance"
     ],
     "credit": "Original drawing for AI Theatre"
   },
@@ -81,6 +196,15 @@
     "tags": [
       "biology",
       "genetics"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "doctor": {
+    "about": "a doctor in a white coat with a stethoscope: health, medicine, a hospital",
+    "tags": [
+      "people",
+      "health",
+      "medicine"
     ],
     "credit": "Original drawing for AI Theatre"
   },
@@ -113,6 +237,15 @@
     ],
     "credit": "Original drawing for AI Theatre"
   },
+  "flask": {
+    "about": "a laboratory flask with liquid and bubbles: chemistry, an experiment, a reaction",
+    "tags": [
+      "science",
+      "chemistry",
+      "experiment"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
   "gear": {
     "about": "a gear (cog): a running service, a process, settings or machinery",
     "tags": [
@@ -133,6 +266,15 @@
     ],
     "credit": "Original drawing for AI Theatre"
   },
+  "handshake": {
+    "about": "two hands shaking: a deal, an agreement, a partnership",
+    "tags": [
+      "business",
+      "agreement",
+      "people"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
   "heart": {
     "about": "a human heart with its main blood vessels",
     "tags": [
@@ -140,6 +282,24 @@
       "anatomy",
       "health",
       "medicine"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "hourglass": {
+    "about": "an hourglass with sand running: time passing, waiting",
+    "tags": [
+      "everyday",
+      "time"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "house": {
+    "about": "a house with a pitched roof, door, windows and chimney: a home, a household",
+    "tags": [
+      "everyday",
+      "home",
+      "family",
+      "property"
     ],
     "credit": "Original drawing for AI Theatre"
   },
@@ -152,6 +312,15 @@
     ],
     "credit": "Original drawing for AI Theatre"
   },
+  "light-bulb": {
+    "about": "a glowing light bulb: electricity, light, or an idea",
+    "tags": [
+      "science",
+      "electricity",
+      "ideas"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
   "lock": {
     "about": "a padlock: security, encryption, a password, something kept private",
     "tags": [
@@ -161,12 +330,47 @@
     ],
     "credit": "Original drawing for AI Theatre"
   },
+  "magnet": {
+    "about": "a horseshoe magnet with its field lines",
+    "tags": [
+      "science",
+      "physics",
+      "forces"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
   "microchip": {
     "about": "a computer chip with its pins",
     "tags": [
       "computing",
       "hardware",
       "electronics"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "microscope": {
+    "about": "a microscope: looking at very small things, biology, research",
+    "tags": [
+      "science",
+      "biology",
+      "research"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "molecule": {
+    "about": "a molecule: atoms joined by bonds, shaped like water (H2O)",
+    "tags": [
+      "science",
+      "chemistry"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "money-bag": {
+    "about": "a bag of money: profit, wealth, funding, a prize",
+    "tags": [
+      "business",
+      "money",
+      "finance"
     ],
     "credit": "Original drawing for AI Theatre"
   },
@@ -197,6 +401,37 @@
     ],
     "credit": "Original drawing for AI Theatre"
   },
+  "person-at-desk": {
+    "about": "a person working at a desk with a laptop: work, study, being online",
+    "tags": [
+      "people",
+      "work",
+      "computers"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "person-pointing": {
+    "about": "a person pointing to the side: showing, directing attention to something",
+    "tags": [
+      "people"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "person-thinking": {
+    "about": "a person thinking, with a thought cloud: wondering, a question, an idea",
+    "tags": [
+      "people",
+      "ideas"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "person-waving": {
+    "about": "a person waving hello: greeting, a user, welcome",
+    "tags": [
+      "people"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
   "phone": {
     "about": "a smartphone showing an app with a map and a button",
     "tags": [
@@ -207,12 +442,31 @@
     ],
     "credit": "Original drawing for AI Theatre"
   },
+  "plant": {
+    "about": "a young plant growing in a pot: growth, photosynthesis, nature",
+    "tags": [
+      "science",
+      "biology",
+      "plants",
+      "growth"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
   "plant-cell": {
     "about": "a plant cell: wall, membrane, nucleus, vacuole and chloroplasts",
     "tags": [
       "biology",
       "plants",
       "cells"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "presentation": {
+    "about": "a presentation board on an easel with a rising chart: a report, results, a pitch",
+    "tags": [
+      "business",
+      "growth",
+      "meetings"
     ],
     "credit": "Original drawing for AI Theatre"
   },
@@ -235,6 +489,15 @@
     ],
     "credit": "Original drawing for AI Theatre"
   },
+  "school": {
+    "about": "a school building with a clock and a flag",
+    "tags": [
+      "everyday",
+      "education",
+      "community"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
   "server-rack": {
     "about": "a rack of servers with status lights",
     "tags": [
@@ -245,6 +508,60 @@
     ],
     "credit": "Original drawing for AI Theatre"
   },
+  "shop": {
+    "about": "a shop front with a striped awning: a store, a business, buying and selling",
+    "tags": [
+      "everyday",
+      "business",
+      "retail",
+      "economy"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "shopper": {
+    "about": "a person carrying a shopping bag: a customer, a buyer, spending",
+    "tags": [
+      "people",
+      "business",
+      "customers"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "student": {
+    "about": "a student with a backpack and a book: a learner, a pupil",
+    "tags": [
+      "people",
+      "education"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "sun": {
+    "about": "the sun shining: light, heat, energy, daytime",
+    "tags": [
+      "science",
+      "space",
+      "energy",
+      "weather"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "teacher": {
+    "about": "a teacher pointing at a board: teaching, explaining",
+    "tags": [
+      "people",
+      "education"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "thermometer": {
+    "about": "a thermometer: temperature, heat, fever, the weather",
+    "tags": [
+      "science",
+      "weather",
+      "health"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
   "tree": {
     "about": "a tree with its roots spreading under the ground",
     "tags": [
@@ -252,6 +569,42 @@
       "plants",
       "ecology",
       "growth"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "truck": {
+    "about": "a delivery truck: shipping, delivery, logistics",
+    "tags": [
+      "business",
+      "transport",
+      "logistics"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "volcano": {
+    "about": "an erupting volcano with lava and smoke",
+    "tags": [
+      "science",
+      "geography",
+      "earth"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "wallet": {
+    "about": "a wallet with a banknote: money, savings, paying",
+    "tags": [
+      "everyday",
+      "money",
+      "finance"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
+  "warehouse": {
+    "about": "a warehouse with a roller door and boxes: stock, storage, supply",
+    "tags": [
+      "business",
+      "logistics",
+      "storage"
     ],
     "credit": "Original drawing for AI Theatre"
   }
