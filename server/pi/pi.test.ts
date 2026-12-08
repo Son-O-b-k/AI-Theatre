@@ -8,7 +8,7 @@ import { setManualPlan } from '../admin/plans'
 import { DevBillingProvider } from '../billing/providers/dev'
 import { Billing } from '../billing/service'
 import type { Db } from '../db'
-import { deleteAccount } from '../delete-account'
+import { confirmDeletion, deleteAccount } from '../account-deletion'
 import { shareProject } from '../shares'
 import * as store from '../store'
 import { addWorkspaceProvider } from '../workspace-providers'
@@ -173,6 +173,9 @@ describe('Pi', () => {
     await addWorkspaceProvider(db, ada.workspaceId, { label: 'Mine', kind: 'openai', apiKey: 'sk-mine', models: ['m'] })
     const { token } = await createSession(db, ada.userId)
 
+    // A Pi user has no password: they confirm by typing their Pi username.
+    await assert.rejects(confirmDeletion(db, ada, { password: 'pi' }), /Type ada exactly/)
+    await confirmDeletion(db, ada, { text: 'ADA' })
     await deleteAccount(db, ada.userId)
 
     assert.equal(await accountForSession(db, token), null, 'signed out everywhere')

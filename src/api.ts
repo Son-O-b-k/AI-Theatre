@@ -118,7 +118,6 @@ export const api = {
   resumePlan: () => call<BillingSummary>('/api/billing/resume', { method: 'POST' }),
 
   piConfig: () => call<PiConfig>('/api/pi/config'),
-  deleteAccount: (confirm: string) => call<void>('/api/auth/account', json('DELETE', { confirm })),
   piSignIn: (accessToken: string) => call<{ email: string }>('/api/auth/pi', json('POST', { accessToken })),
   piApprove: (paymentId: string) => call<void>('/api/pi/payments/approve', json('POST', { paymentId })),
   piComplete: (paymentId: string, txid: string) => call<BillingSummary>('/api/pi/payments/complete', json('POST', { paymentId, txid })),

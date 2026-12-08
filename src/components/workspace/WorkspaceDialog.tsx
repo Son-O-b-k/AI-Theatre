@@ -4,13 +4,12 @@ import type { AccountInfo } from '../../../shared/protocol'
 import { Button } from '../ui/Button'
 import { cx } from '../ui/cx'
 import { Dialog } from '../ui/Dialog'
-import { AccountTab } from './AccountTab'
 import { BrandTab } from './BrandTab'
 import { ProvidersTab } from './ProvidersTab'
 import { SsoTab } from './SsoTab'
 import { TeamTab } from './TeamTab'
 
-export type WorkspaceTab = 'team' | 'brand' | 'models' | 'sso' | 'account'
+export type WorkspaceTab = 'team' | 'brand' | 'models' | 'sso'
 type Tab = WorkspaceTab
 
 // The Pi app has no Team or Single sign-on tabs: both work by email, which Pi accounts don't have,
@@ -18,7 +17,6 @@ type Tab = WorkspaceTab
 const TABS: { id: Tab; label: string; feature?: Feature }[] = [
   { id: 'models', label: 'AI models', feature: 'ownProviders' },
   { id: 'brand', label: 'Brand', feature: 'branding' },
-  { id: 'account', label: 'Account' },
 ]
 
 interface Props {
@@ -67,8 +65,6 @@ export function WorkspaceDialog({ account, initialTab = 'models', onChanged, onP
         <TeamTab isOwner={isOwner} />
       ) : tab === 'brand' ? (
         <BrandTab isOwner={isOwner} onChanged={onChanged} />
-      ) : tab === 'account' ? (
-        <AccountTab account={account} />
       ) : tab === 'models' ? (
         <ProvidersTab isOwner={isOwner} plan={account.billing.plan} onChanged={onProvidersChanged} />
       ) : (

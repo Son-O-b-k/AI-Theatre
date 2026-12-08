@@ -1,5 +1,8 @@
 // Deleting an account, by its owner (Account settings) or by an admin (the admin API).
 //
+// Pi: payment records are kept, anonymous (the user and workspace rows they point at are emptied,
+// not removed).
+//
 // What goes: the user, their sessions, links and review, and every workspace they own alone, with
 // that workspace's lessons, exports, brand, keys, usage and billing records, rows and files both.
 // Workspaces they were invited into stay; they simply leave them.
@@ -87,7 +90,10 @@ export type Confirmation = { confirmWith: 'password' } | { confirmWith: 'text'; 
  * The person deleting their own account proves it is them once more: their password, or, where
  * their organisation signs in only with single sign-on (no usable password), their email typed out.
  */
-export async function confirmationFor(db: Db, user: { email: string }): Promise<Confirmation> {
+export async function confirmationFor(db: Db, user: { userId?: string; email: string }): Promise<Confirmation> {
+  // Pi users have no password: they type their Pi username (or "delete", if Pi did not share one).
+  const pi = user.userId ? await db.get<{ pi_uid: string | null; pi_username: string | null }>('SELECT pi_uid, pi_username FROM users WHERE id = ?', user.userId) : undefined
+  if (pi?.pi_uid) return { confirmWith: 'text', confirmText: pi.pi_username ?? 'delete' }
   return (await ssoFor(db, user.email)).enforced ? { confirmWith: 'text', confirmText: user.email } : { confirmWith: 'password' }
 }
 
@@ -109,7 +115,9 @@ export async function deleteAccount(db: Db, userId: string): Promise<DeletionPla
       // Sessions of anyone else pointing at the workspace fall back to their own (none should remain).
       await tx.run('UPDATE sessions SET workspace_id = NULL WHERE workspace_id = ?', id)
       for (const table of WORKSPACE_TABLES) await tx.run(`DELETE FROM ${table} WHERE workspace_id = ?`, id)
-      await tx.run('DELETE FROM workspaces WHERE id = ?', id)
+      // Pi payment records stay, as the privacy policy says, pointing at a nameless workspace.
+      if (await tx.get('SELECT 1 FROM pi_payments WHERE workspace_id = ?', id)) await tx.run("UPDATE workspaces SET name = 'Deleted', brand = NULL WHERE id = ?", id)
+      else await tx.run('DELETE FROM workspaces WHERE id = ?', id)
     }
     // Links they made and invitations they sent in workspaces that stay pass to that workspace's
     // owner; with no other owner to take them, they go.
@@ -119,7 +127,16 @@ export async function deleteAccount(db: Db, userId: string): Promise<DeletionPla
       await tx.run(`UPDATE ${table} SET ${column} = (${owner} LIMIT 1) WHERE ${column} = ?`, userId, userId)
     }
     for (const table of ['reviews', 'tokens', 'sessions', 'members']) await tx.run(`DELETE FROM ${table} WHERE user_id = ?`, userId)
-    if ((await tx.run('DELETE FROM users WHERE id = ?', userId)) !== 1) throw new AccountError('No such account.')
+    // With Pi payment records, the user row stays for them to point at, emptied of everything
+    // that identifies the person (signing in with Pi again starts a new account).
+    const gone = (await tx.get('SELECT 1 FROM pi_payments WHERE user_id = ?', userId))
+      ? await tx.run(
+          "UPDATE users SET email = ?, password_hash = 'deleted', email_verified_at = NULL, pi_uid = NULL, pi_username = NULL, suspended_at = NULL, suspended_reason = NULL WHERE id = ?",
+          `deleted-${userId}@deleted.invalid`,
+          userId,
+        )
+      : await tx.run('DELETE FROM users WHERE id = ?', userId)
+    if (gone !== 1) throw new AccountError('No such account.')
     return plan
   })
   const root = resolve(process.env.DATA_DIR ?? 'data')

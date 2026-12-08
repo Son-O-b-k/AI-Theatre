@@ -25,7 +25,7 @@ export function AccountDialog({ account, initialTab = 'review', onResendVerifica
   const [tab, setTab] = useState<AccountTab>(initialTab)
   return (
     <Dialog title="Account" onClose={onClose}>
-      <p className="-mt-2 mb-4 truncate text-sm text-dim">{account.email}</p>
+      <p className="-mt-2 mb-4 truncate text-sm text-dim">{account.name}</p>
       <div className="mb-5 flex gap-1 border-b border-line">
         {TABS.map((t) => (
           <button
@@ -206,6 +206,7 @@ function DeleteTab({ account }: { account: AccountInfo }) {
           </li>
         ))}
         <li>Your review, if you left one, is removed.</li>
+        <li>We keep only a record of past payments, with nothing that says who made them.</li>
       </ul>
       {account.billing.subscription && account.billing.plan !== 'free' && (
         <p className="mt-3 text-sm text-dim">Any time left on your cancelled plan ends now and is not refunded.</p>
