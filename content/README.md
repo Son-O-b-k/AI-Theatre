@@ -25,7 +25,7 @@ the maximums whatever the AI writes.
 
 | Rule | Usual | Maximum |
 |---|---|---|
-| Chapters per lesson | 3 to 6 | 20 |
+| Chapters per lesson | 1 to 6, as many as the topic needs | 20 |
 | Beats (spoken steps) per chapter | 6 to 12 | 24 |
 | Shapes per board | 8 | 12, then a new board starts |
 

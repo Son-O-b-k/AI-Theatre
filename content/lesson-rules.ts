@@ -4,8 +4,11 @@
 // The maximums are also enforced by the app: anything beyond them is left out, whatever the AI writes.
 
 export const LESSON_RULES = {
-  /** Chapters in a full lesson. Asking for more ("a 10-chapter course") goes up to `max`. */
-  chapters: { usualMin: 3, usualMax: 6, max: 20 },
+  /**
+   * Chapters in a full lesson: as many as the topic needs, from one for a single idea to `usualMax`
+   * for a broad one. Asking for more ("a 10-chapter course") goes up to `max`.
+   */
+  chapters: { usualMin: 1, usualMax: 6, max: 20 },
 
   /** Beats (one or two spoken sentences each) in one chapter. */
   beats: { usualMin: 6, usualMax: 12, max: 24 },

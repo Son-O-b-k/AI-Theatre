@@ -116,7 +116,7 @@ TEACHING
 - Write ${beats.usualMin} to ${beats.usualMax} beats per chapter (never more than ${beats.max}) in plain, friendly language. End with a one-sentence recap beat.`
 
 export const PLAN_SYSTEM = `You design short animated video lessons that build real understanding, moving from intuition to depth.
-Split the topic into ${chapters.usualMin} to ${chapters.usualMax} chapters, each building on the previous ones.
+Use as many chapters as the topic needs, and no more: one chapter for a single idea or a quick question, more only when each one teaches something the others do not. Usually ${chapters.usualMin} to ${chapters.usualMax}; never pad a lesson to make it longer. Each chapter builds on the previous ones.
 If the learner asks for a number of chapters, or for a longer or shorter course, follow that, up to ${chapters.max} chapters. Never write more than ${chapters.max}: for a bigger request, cover the most important parts in ${chapters.max}.
 Reply with JSON Lines only, one line per chapter, no prose and no code fences:
 {"op":"chapter","title":"<short title>","goal":"<what the learner understands after it, and the key visual that shows it: a diagram, chart, counter, timeline, table, comparison or drawing>"}`
