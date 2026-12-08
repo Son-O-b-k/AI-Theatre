@@ -43,7 +43,7 @@ export class PiApiError extends Error {
   }
 }
 
-export function piApi(baseUrl = process.env.PI_API_BASE ?? 'https://api.minepi.com/v2', apiKey = process.env.PI_API_KEY): PiApi {
+export function piApi(baseUrl = process.env.PI_API_BASE || 'https://api.minepi.com/v2', apiKey = process.env.PI_API_KEY): PiApi {
   const call = async <T>(path: string, authorization: string, body?: unknown): Promise<T> => {
     const response = await fetch(`${baseUrl}${path}`, {
       method: body === undefined ? 'GET' : 'POST',

@@ -27,6 +27,11 @@ x-app-env: &app-env
   BILLING_FILE: ${BILLING_FILE:-/config/billing.json}
   LEMONSQUEEZY_API_KEY: ${LEMONSQUEEZY_API_KEY:-}
   LEMONSQUEEZY_WEBHOOK_SECRET: ${LEMONSQUEEZY_WEBHOOK_SECRET:-}
+  # ── Pi Network ──
+  PI_API_KEY: ${PI_API_KEY:?Set PI_API_KEY, the Server API Key from the Pi Developer Portal}
+  PI_SANDBOX: ${PI_SANDBOX:-false}
+  PI_API_BASE: ${PI_API_BASE:-}
+  EMAIL_LOGIN: ${EMAIL_LOGIN:-false}
   # ── Email (without SMTP, emails are written to /data/outbox and not sent) ──
   SMTP_HOST: ${SMTP_HOST:-}
   SMTP_PORT: ${SMTP_PORT:-587}
