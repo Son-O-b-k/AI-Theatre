@@ -76,6 +76,12 @@ export async function signIn(db: Db, email: string, password: string): Promise<A
   return account(db, user)
 }
 
+/** Whether `password` is the user's password (asked again before deleting the account). */
+export async function passwordMatches(db: Db, userId: string, password: string): Promise<boolean> {
+  const user = await db.get<{ password_hash: string }>('SELECT password_hash FROM users WHERE id = ?', userId)
+  return Boolean(user) && (await verifyPassword(password, user!.password_hash))
+}
+
 /** Refuses a suspended user (single sign-on finds users without a password). */
 export async function refuseIfSuspended(db: Db, userId: string): Promise<void> {
   if (await db.get('SELECT 1 FROM users WHERE id = ? AND suspended_at IS NOT NULL', userId)) throw new AccountError(SUSPENDED)

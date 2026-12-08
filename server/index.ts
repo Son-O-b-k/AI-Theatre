@@ -17,6 +17,7 @@ import { Exports } from './exports'
 import { Jobs } from './lessons/jobs'
 import { createProvider } from './providers'
 import { adminApiConfig, adminRoutes } from './admin/api'
+import { accountRoutes } from './routes/account'
 import { aiRoutes } from './routes/ai'
 import { authRoutes } from './routes/auth'
 import { billingRoutes } from './routes/billing'
@@ -25,6 +26,7 @@ import { brandRoutes } from './routes/brand'
 import { jobRoutes } from './routes/jobs'
 import type { Deps } from './routes/context'
 import { projectRoutes } from './routes/projects'
+import { reviewRoutes } from './routes/reviews'
 import { shareRoutes } from './routes/shares'
 import { sourceRoutes } from './routes/sources'
 import { imageRoutes } from './routes/images'
@@ -49,6 +51,8 @@ sweepClipsDaily(db)
 
 const app = new Hono()
 app.route('/api/auth', authRoutes(deps))
+app.route('/api/account', accountRoutes(deps))
+app.route('/api/reviews', reviewRoutes(deps))
 app.route('/api/billing', billingRoutes(deps))
 app.route('/api/team', teamRoutes(deps))
 app.route('/api/brand', brandRoutes(deps))

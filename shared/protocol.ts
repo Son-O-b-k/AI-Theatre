@@ -296,3 +296,26 @@ export interface SsoConnection {
   /** Password sign-in is turned off for the domain. */
   enforced: boolean
 }
+
+/** A user's own review of AI Theatre (`/api/reviews/mine`); shown publicly once an admin publishes it. */
+export interface OwnReview {
+  rating: number
+  comment: string
+  /** The name shown with it; the email never is. */
+  author: string
+  status: 'pending' | 'published' | 'hidden'
+  updatedAt: string
+}
+
+/** `GET /api/reviews`: the published reviews. */
+export interface PublishedReviews {
+  count: number
+  average: number | null
+  reviews: { rating: number; comment: string; author: string; date: string }[]
+}
+
+/** `GET /api/account/deletion`: what deleting the account would remove, or why it cannot be deleted yet. */
+export type DeletionPreview = { confirmWith: 'password' | 'email' } & (
+  | { allowed: true; workspaces: { id: string; name: string }[]; leaves: { id: string; name: string }[] }
+  | { allowed: false; reason: string }
+)

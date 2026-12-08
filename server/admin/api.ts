@@ -12,12 +12,14 @@ import { Hono, type Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { z, ZodError } from 'zod'
 import { PLANS, type PlanId } from '../../shared/plans'
-import { createVerificationLink, suspendUser, unsuspendUser, workspacesOf } from '../accounts'
+import { AccountError, createVerificationLink, suspendUser, unsuspendUser, workspacesOf } from '../accounts'
+import { deleteAccount, deletionPlan } from '../account-deletion'
 import { effectivePlan } from '../billing/entitlements'
 import { subscriptionFor } from '../billing/repo'
 import { now, type Db } from '../db'
 import { templates } from '../email/templates'
 import { describeProvider } from '../providers'
+import { moderateReview, REVIEW_STATUSES, reviewsForAdmin } from '../reviews'
 import type { Deps } from '../routes/context'
 import * as store from '../store'
 import { endManualPlan, extendManualPlan, MANUAL_PROVIDER, setManualPlan } from './plans'
@@ -180,6 +182,7 @@ export function adminRoutes(deps: Deps, config: AdminApiConfig | null) {
       signupsLast7Days: await count('SELECT COUNT(*) AS n FROM users WHERE created_at > ?', week),
       workspaces: await count('SELECT COUNT(*) AS n FROM workspaces'),
       paidWorkspaces: plans,
+      pendingReviews: await count("SELECT COUNT(*) AS n FROM reviews WHERE status = 'pending'"),
       jobsLast24h: Object.fromEntries(jobs.map((j) => [j.status, Number(j.n)])),
       plans: Object.values(PLANS).map((p) => ({ id: p.id, name: p.name })),
     })
@@ -236,6 +239,47 @@ export function adminRoutes(deps: Deps, config: AdminApiConfig | null) {
     await audit(db, c, 'user.resend_verification', user.id, { email: user.email })
     return c.json({ sent: true })
   })
+
+  // Deleting an account follows the same rules as when its owner does it (server/account-deletion.ts).
+  const refusedAs409 = (error: unknown): never => {
+    throw error instanceof AccountError ? new HTTPException(409, { message: error.message }) : error
+  }
+
+  app.get('/users/:id/deletion', async (c) => {
+    const user = await userOr404(c.req.param('id'))
+    try {
+      return c.json({ allowed: true, ...(await deletionPlan(db, user.id)) })
+    } catch (error) {
+      if (error instanceof AccountError) return c.json({ allowed: false, reason: error.message })
+      throw error
+    }
+  })
+
+  app.post('/users/:id/delete', async (c) => {
+    const user = await userOr404(c.req.param('id'))
+    const { reason } = z.object({ reason: z.string().trim().min(3).max(500) }).parse(c.var.body)
+    const removed = await deleteAccount(db, user.id).catch(refusedAs409)
+    await audit(db, c, 'user.delete', user.id, { email: user.email, reason, workspaces: removed.workspaces, left: removed.leaves })
+    return c.json({ deleted: true, ...removed })
+  })
+
+  // ── Reviews ─────────────────────────────────────────────────────────────
+
+  app.get('/reviews', async (c) => {
+    const status = z.enum(REVIEW_STATUSES).nullable().catch(null).parse(c.req.query('status') ?? null)
+    const limit = z.coerce.number().int().min(1).max(100).catch(50).parse(c.req.query('limit'))
+    const offset = z.coerce.number().int().min(0).catch(0).parse(c.req.query('offset'))
+    return c.json(await reviewsForAdmin(db, status, limit, offset))
+  })
+
+  for (const [path, status] of [['publish', 'published'], ['hide', 'hidden']] as const) {
+    app.post(`/reviews/:id/${path}`, async (c) => {
+      const review = await moderateReview(db, Id.parse(c.req.param('id')), status, c.var.actor)
+      if (!review) throw new HTTPException(404, { message: 'No such review.' })
+      await audit(db, c, `review.${path}`, review.userId, { email: review.email, rating: review.rating })
+      return c.json(review)
+    })
+  }
 
   // ── Workspaces and plans ────────────────────────────────────────────────
 

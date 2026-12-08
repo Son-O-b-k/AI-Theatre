@@ -6,6 +6,7 @@ const VARIANTS = {
   secondary: 'bg-raised text-ink border border-line hover:border-line-strong hover:bg-hover',
   ghost: 'text-dim hover:text-ink hover:bg-tint',
   active: 'bg-accent/15 text-accent',
+  danger: 'bg-danger text-white font-semibold hover:bg-danger/85',
 }
 
 const SIZES = {
