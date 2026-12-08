@@ -63,6 +63,14 @@ app.route('/api/projects', projectRoutes(deps))
 app.route('/api', aiRoutes(deps))
 
 if (process.env.NODE_ENV === 'production') {
+  // The landing page's voice clips: Hono has no type for AAC audio, and Safari will not play a clip
+  // served as plain bytes. They are named by their content, so they never change.
+  app.use('/landing/*', async (c, next) => {
+    await next()
+    if (c.res.status >= 400) return
+    if (c.req.path.endsWith('.m4a')) c.res.headers.set('Content-Type', 'audio/mp4')
+    c.res.headers.set('Cache-Control', 'public, max-age=31536000, immutable')
+  })
   app.use('/*', serveStatic({ root: './dist' }))
   // The page decides between the landing page and the app from the path.
   app.get('*', serveStatic({ path: './dist/index.html' }))
