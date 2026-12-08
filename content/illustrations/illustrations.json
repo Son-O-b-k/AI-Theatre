@@ -303,6 +303,16 @@
     ],
     "credit": "Original drawing for AI Theatre"
   },
+  "jar": {
+    "about": "an empty glass jar that can fill up: savings, stored food, a level rising (give it a level and fill it)",
+    "tags": [
+      "everyday",
+      "storage",
+      "savings",
+      "levels"
+    ],
+    "credit": "Original drawing for AI Theatre"
+  },
   "laptop": {
     "about": "an open laptop with a web page on its screen",
     "tags": [

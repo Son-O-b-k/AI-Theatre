@@ -28,6 +28,11 @@ export interface Art {
   width: number
   height: number
   nodes: ArtNode[]
+  /**
+   * The drawing's first filled shape, which a level fills like liquid in a jar: its outline (in the
+   * drawing's own units, transforms folded in) and how high it reaches, top to bottom.
+   */
+  container?: { shape: ArtNode; y0: number; y1: number }
 }
 
 export interface Library {

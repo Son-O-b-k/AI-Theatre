@@ -444,6 +444,22 @@ describe('who a lesson is for', () => {
   })
 })
 
+describe('the landing page demos', () => {
+  test('every demo is understood without a warning and lays out cleanly, and its narration is recorded', async () => {
+    const { DEMOS } = await import('../landing/demos')
+    const built = (await import('../landing/demos.json')).default as unknown as { question: string; scene: Scene }[]
+    for (const demo of DEMOS) {
+      const { scene, warnings } = build(demo.lines)
+      assert.deepEqual(warnings, [], demo.question)
+      assert.deepEqual(geometryProblems({ ...scene, look: demo.look }), [], demo.question)
+      const recorded = built.find((b) => b.question === demo.question)
+      assert.ok(recorded, `${demo.question}: run npm run landing:demos`)
+      assert.deepEqual(recorded.scene.beats.map((beat) => beat.say), scene.beats.map((beat) => beat.say), `${demo.question}: its recording is out of date (npm run landing:demos)`)
+      assert.ok(recorded.scene.beats.every((beat) => beat.audio), `${demo.question}: every line has its recording`)
+    }
+  })
+})
+
 describe('vertical and square lessons', () => {
   test('changing a lesson\'s shape lays every chapter out again, dropping fine-tuned motion', () => {
     const { scene } = build(CASES['the prompt example'])

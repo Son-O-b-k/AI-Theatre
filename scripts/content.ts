@@ -290,6 +290,18 @@ function extentOf(nodes: ArtNode[], m: Matrix = IDENTITY, width = 1): Rect | nul
   return box
 }
 
+/** The first filled shape in drawing order, with every transform above it folded into one matrix. */
+function firstFilled(nodes: ArtNode[], m: Matrix = IDENTITY): { node: ArtNode; matrix: Matrix } | null {
+  for (const node of nodes) {
+    const own = multiply(m, matrixOf(node.attrs.transform))
+    if (node.children) {
+      const found = firstFilled(node.children, own)
+      if (found) return found
+    } else if (node.fill !== undefined) return { node, matrix: own }
+  }
+  return null
+}
+
 interface Rect {
   x0: number
   y0: number
@@ -345,7 +357,17 @@ function compileIllustrations(content: string, fail: Fail): Library['illustratio
     const x0 = round(drawn.x0 - pad)
     const y0 = round(drawn.y0 - pad)
     const shift = x0 || y0 ? [{ tag: 'g', attrs: { transform: `translate(${-x0} ${-y0})` }, children: nodes }] : nodes
-    out[name] = { about: entry.about!.trim(), width: round(drawn.x1 - drawn.x0 + pad * 2), height: round(drawn.y1 - drawn.y0 + pad * 2), nodes: shift }
+    // What a level fills: the first filled shape, placed in the trimmed drawing.
+    const first = firstFilled(nodes)
+    let container: Library['illustrations'][string]['container']
+    if (first) {
+      const matrix = multiply([1, 0, 0, 1, -x0, -y0], first.matrix)
+      const { transform: _, ...geometry } = first.node.attrs
+      const shape: ArtNode = { tag: first.node.tag, attrs: { ...geometry, transform: `matrix(${matrix.map(round).join(' ')})` } }
+      const reach = extentOf([{ ...first.node, attrs: geometry, stroke: undefined }], matrix)
+      if (reach) container = { shape, y0: round(reach.y0), y1: round(reach.y1) }
+    }
+    out[name] = { about: entry.about!.trim(), width: round(drawn.x1 - drawn.x0 + pad * 2), height: round(drawn.y1 - drawn.y0 + pad * 2), nodes: shift, ...(container && { container }) }
   }
   return out
 }

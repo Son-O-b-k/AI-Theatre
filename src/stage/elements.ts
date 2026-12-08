@@ -201,22 +201,23 @@ function illustration(root: SVGGElement, el: ElementOf<'illustration'>): Pick<Pa
   const strokes: { node: SVGElement; length: number; start: number }[] = []
   let total = 0
 
-  const add = (nodes: ArtNode[], parent: SVGElement) => {
+  /** Draws the nodes: their fills, their lines, or both in drawing order (`both`, the usual way). */
+  const add = (nodes: ArtNode[], parent: SVGElement, pass: 'fills' | 'lines' | 'both' = 'both') => {
     for (const node of nodes) {
       const tag = node.tag as keyof SVGElementTagNameMap
       if (node.children) {
         const group = create('g', node.attrs)
-        add(node.children, group)
+        add(node.children, group, pass)
         parent.append(group)
         continue
       }
-      if (node.fill !== undefined) {
+      if (node.fill !== undefined && pass !== 'lines') {
         const base = create(tag, { ...node.attrs, style: 'fill: var(--stage-bg)', stroke: 'none' })
         const tint = create(tag, { ...node.attrs, fill: node.accentFill ? accent : 'currentColor', 'fill-opacity': node.fill, stroke: 'none' })
         parent.append(base, tint)
         washes.push(base, tint)
       }
-      if (node.stroke !== undefined) {
+      if (node.stroke !== undefined && pass !== 'fills') {
         const line = create(tag, { ...node.attrs, fill: 'none', stroke: node.accentStroke ? accent : 'currentColor', 'stroke-opacity': node.stroke })
         parent.append(line)
         // Lines that are dashed in the drawing keep their dashes and wash in with the fills.
@@ -228,40 +229,37 @@ function illustration(root: SVGGElement, el: ElementOf<'illustration'>): Pick<Pa
       }
     }
   }
-  add(art.nodes, frame)
-  root.append(frame)
 
-  // A level: the accent colour rising inside the drawing's filled shapes, like liquid in a jar.
+  // A level: the accent colour rising inside the drawing's container (its first filled shape), like
+  // liquid in a jar. It sits between the fills and the lines, so the outlines stay crisp over it.
   let value: Part['value']
-  if (el.level !== undefined) {
+  const container = el.level !== undefined ? art.container : undefined
+  if (container) {
+    add(art.nodes, frame, 'fills')
     const id = `art-level-${seedOf(`${el.id}|${el.art}|${w}`)}`
     const clip = create('clipPath', { id })
-    const silhouette = (nodes: ArtNode[], transform: string) => {
-      for (const node of nodes) {
-        const own = [transform, node.attrs.transform].filter(Boolean).join(' ')
-        if (node.children) silhouette(node.children, own)
-        else if (node.fill !== undefined) clip.append(create(node.tag as keyof SVGElementTagNameMap, { ...node.attrs, ...(own ? { transform: own } : {}) }))
-      }
-    }
-    silhouette(art.nodes, '')
+    clip.append(create(container.shape.tag as keyof SVGElementTagNameMap, container.shape.attrs))
     const defs = create('defs')
     defs.append(clip)
-    const liquid = create('rect', { x: 0, width: art.width, fill: accent, 'fill-opacity': 0.55 })
-    const surface = create('line', { x1: 0, x2: art.width, stroke: accent, 'stroke-width': 3 })
+    const liquid = create('rect', { x: 0, width: art.width, fill: accent, 'fill-opacity': 0.85 })
+    const surface = create('line', { x1: 0, x2: art.width, stroke: accent, 'stroke-width': 4 })
     const layer = create('g', { 'clip-path': `url(#${id})` })
     layer.append(liquid, surface)
     frame.append(defs, layer)
     washes.push(layer)
+    add(art.nodes, frame, 'lines')
+    const span = container.y1 - container.y0
     value = (level) => {
-      const top = art.height * (1 - clamp01(level))
+      const top = container.y1 - span * clamp01(level)
       liquid.setAttribute('y', String(top))
-      liquid.setAttribute('height', String(art.height - top))
+      liquid.setAttribute('height', String(container.y1 - top + 2))
       surface.setAttribute('y1', String(top))
       surface.setAttribute('y2', String(top))
       layer.setAttribute('visibility', level > 0.005 ? 'visible' : 'hidden')
     }
-    value(el.level)
-  }
+    value(el.level!)
+  } else add(art.nodes, frame)
+  root.append(frame)
 
   const draw: Part['draw'] = (progress) => {
     const drawn = clamp01(progress / 0.8) * total

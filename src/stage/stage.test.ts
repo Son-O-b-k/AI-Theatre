@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { parseHTML } from 'linkedom'
 import { compile } from '../scene/compile'
+import { ILLUSTRATIONS } from '../scene/library'
 import { PALETTE } from '../scene/palette'
 import { applyOp, emptyScene, finalizeScene } from '../scene/scene'
 import { parseOp, type Scene } from '../scene/schema'
@@ -74,10 +75,10 @@ describe('diagram pieces', () => {
     ])
     const db = node(svg, 'db')
     const liquid = db.querySelector('[clip-path] rect')!
-    const height = Number(liquid.getAttribute('height'))
-    const art = Number(liquid.getAttribute('y')) + height
-    assert.ok(Math.abs(height / art - 0.25) < 0.01, 'a quarter of the drawing')
-    assert.ok(db.querySelector('clipPath')!.children.length > 0, 'clipped to the drawing itself')
+    const { y0, y1 } = ILLUSTRATIONS.database.container!
+    const top = Number(liquid.getAttribute('y'))
+    assert.ok(Math.abs((y1 - top) / (y1 - y0) - 0.25) < 0.01, 'a quarter of the way up the container')
+    assert.equal(db.querySelector('clipPath')!.children.length, 1, 'clipped to the container: the first filled shape')
     assert.match(db.textContent!, /Acme · 50/)
     const lit = [...node(svg, 'ways').querySelectorAll('rect[fill-opacity="0.22"]')].map((rect) => rect.getAttribute('opacity'))
     assert.deepEqual(lit, ['0', '1'])
