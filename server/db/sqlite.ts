@@ -9,7 +9,8 @@ import type { Db, Param } from '.'
 export function openSqlite(file: string): Db {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true })
   const raw = new DatabaseSync(file)
-  raw.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
+  // busy_timeout: wait for another connection's write (a second process, a backup) instead of failing at once.
+  raw.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;')
   let queue: Promise<unknown> = Promise.resolve()
 
   const wrap = (inTransaction: boolean): Db => {

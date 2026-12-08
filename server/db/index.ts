@@ -30,14 +30,29 @@ export async function openDb(url = process.env.DATABASE_URL): Promise<Db> {
   return db
 }
 
-/** Applies migrations not yet recorded in schema_migrations, each in its own transaction. */
+/** Any number: it only has to be the same for every instance of this app migrating this database. */
+const MIGRATION_LOCK = 4_217_031
+
+/**
+ * Applies migrations not yet recorded in schema_migrations, each in its own transaction, so a
+ * failed one leaves nothing behind. Safe to run on every start, and from several instances at once:
+ * on Postgres each takes a lock and checks again inside it, so a migration runs exactly once.
+ */
 async function migrate(db: Db): Promise<void> {
-  await db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)')
+  const lock = (tx: Db) => (db.dialect === 'postgres' ? tx.get('SELECT pg_advisory_xact_lock(?)', MIGRATION_LOCK) : undefined)
+  // Even "IF NOT EXISTS" can fail when two connections create the same table at the same moment.
+  await db.transaction(async (tx) => {
+    await lock(tx)
+    await tx.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)')
+  })
   const applied = new Set((await db.all<{ version: number }>('SELECT version FROM schema_migrations')).map((row) => Number(row.version)))
   for (const [index, migration] of MIGRATIONS.entries()) {
     const version = index + 1
     if (applied.has(version)) continue
     await db.transaction(async (tx) => {
+      await lock(tx)
+      // Another instance may have applied it while this one waited for the lock.
+      if (await tx.get('SELECT 1 FROM schema_migrations WHERE version = ?', version)) return
       await tx.exec(migration(db.dialect))
       await tx.run('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)', version, now())
     })
