@@ -247,4 +247,22 @@ export const MIGRATIONS: Migration[] = [
     CREATE INDEX IF NOT EXISTS users_by_created ON users (created_at);
     CREATE INDEX IF NOT EXISTS admin_audit_by_target ON admin_audit (target, id);`,
   ),
+  // Reviews: one per user, stars and an optional comment, shown publicly only once an admin
+  // publishes it. Editing a published review sends it back for moderation.
+  sql(
+    () => `
+    CREATE TABLE reviews (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL UNIQUE REFERENCES users(id),
+      rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+      comment TEXT NOT NULL DEFAULT '',
+      author TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'published', 'hidden')),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      moderated_at TEXT,
+      moderated_by TEXT
+    );
+    CREATE INDEX reviews_by_status ON reviews (status, updated_at);`,
+  ),
 ]

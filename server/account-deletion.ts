@@ -1,0 +1,117 @@
+// Deleting an account, by its owner (Account settings) or by an admin (the admin API).
+//
+// What goes: the user, their sessions, links and review, and every workspace they own alone, with
+// that workspace's lessons, exports, brand, keys, usage and billing records, rows and files both.
+// Workspaces they were invited into stay; they simply leave them.
+//
+// What stops it, with a plain reason, because each would otherwise lose someone else's work or money:
+// - they own a workspace that still has other members (remove them first);
+// - a subscription paid through the payment service would renew (cancel it first; access then
+//   lasts to the end of the period, and the account can be deleted at any time);
+// - a lesson is being written or exported in one of the workspaces that would go.
+//
+// Everything in the database happens in one transaction, so a failure leaves the account whole.
+// Files are removed after it commits: a file left behind by a crash is unreachable and harmless.
+
+import { rm } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import { MANUAL_PROVIDER } from './admin/plans'
+import { AccountError, normalizeEmail, passwordMatches } from './accounts'
+import { effectivePlan } from './billing/entitlements'
+import { subscriptionFor } from './billing/repo'
+import type { Db } from './db'
+import { ssoFor } from './sso'
+
+const SAFE_ID = /^[\w-]{1,64}$/
+
+/** Rows that belong to a workspace, children before parents (foreign keys are enforced). */
+const WORKSPACE_TABLES = [
+  'job_outputs',
+  'jobs',
+  'exports',
+  'shares',
+  'invitations',
+  'usage',
+  'checkouts',
+  'subscriptions',
+  'workspace_providers',
+  'sso_logins',
+  'sso_connections',
+  'members',
+] as const
+
+export interface DeletionPlan {
+  /** Workspaces deleted with the account (owned, no other members). */
+  workspaces: { id: string; name: string }[]
+  /** Workspaces the user leaves. */
+  leaves: { id: string; name: string }[]
+}
+
+/** What deleting the account would remove, or an AccountError saying why it cannot be deleted yet. */
+export async function deletionPlan(db: Db, userId: string): Promise<DeletionPlan> {
+  const memberships = await db.all<{ id: string; name: string; role: string; members: number | string }>(
+    `SELECT w.id, w.name, m.role, (SELECT COUNT(*) FROM members o WHERE o.workspace_id = w.id) AS members
+     FROM members m JOIN workspaces w ON w.id = m.workspace_id WHERE m.user_id = ? ORDER BY w.created_at`,
+    userId,
+  )
+  const owned = memberships.filter((m) => m.role === 'owner')
+  const shared = owned.find((m) => Number(m.members) > 1)
+  if (shared) {
+    throw new AccountError(`You own "${shared.name}", which still has other members. Remove them from the team first, then delete your account.`)
+  }
+  for (const workspace of owned) {
+    const subscription = await subscriptionFor(db, workspace.id)
+    const renews =
+      subscription && subscription.provider !== MANUAL_PROVIDER && effectivePlan(subscription) !== 'free' && !subscription.cancelAtPeriodEnd && subscription.status !== 'cancelled'
+    if (renews) throw new AccountError('Your subscription is still set to renew. Cancel it under your plan first, then delete your account.')
+    const busy = await db.get<{ kind: string }>(
+      "SELECT 'lesson' AS kind FROM jobs WHERE workspace_id = ? AND status = 'running' UNION ALL SELECT 'export' FROM exports WHERE workspace_id = ? AND status = 'running'",
+      workspace.id,
+      workspace.id,
+    )
+    if (busy) throw new AccountError(`A ${busy.kind === 'lesson' ? 'lesson is being written' : 'lesson is being exported'} right now. Wait for it to finish, or stop it, then try again.`)
+  }
+  const strip = ({ id, name }: { id: string; name: string }) => ({ id, name })
+  return { workspaces: owned.map(strip), leaves: memberships.filter((m) => m.role !== 'owner').map(strip) }
+}
+
+/**
+ * The person deleting their own account proves it is them once more: their password, or, where
+ * their organisation signs in only with single sign-on (no usable password), their email typed out.
+ */
+export async function confirmDeletion(db: Db, user: { userId: string; email: string }, confirmation: { password?: string; email?: string }): Promise<void> {
+  if ((await ssoFor(db, user.email)).enforced) {
+    if (normalizeEmail(confirmation.email ?? '') !== user.email) throw new AccountError('Type your email address exactly to confirm.')
+    return
+  }
+  if (!confirmation.password || !(await passwordMatches(db, user.userId, confirmation.password))) throw new AccountError('That password is not right.')
+}
+
+/** Deletes the account and what it alone owns. Returns what was removed. */
+export async function deleteAccount(db: Db, userId: string): Promise<DeletionPlan> {
+  const plan = await db.transaction(async (tx) => {
+    // Checked again inside the transaction: a member may have joined since the person was asked.
+    const plan = await deletionPlan(tx, userId)
+    for (const { id } of plan.workspaces) {
+      // Sessions of anyone else pointing at the workspace fall back to their own (none should remain).
+      await tx.run('UPDATE sessions SET workspace_id = NULL WHERE workspace_id = ?', id)
+      for (const table of WORKSPACE_TABLES) await tx.run(`DELETE FROM ${table} WHERE workspace_id = ?`, id)
+      await tx.run('DELETE FROM workspaces WHERE id = ?', id)
+    }
+    // Links they made and invitations they sent in workspaces that stay pass to that workspace's
+    // owner; with no other owner to take them, they go.
+    for (const [table, column] of [['shares', 'created_by'], ['invitations', 'invited_by']] as const) {
+      const owner = `SELECT m.user_id FROM members m WHERE m.workspace_id = ${table}.workspace_id AND m.role = 'owner' AND m.user_id <> ?`
+      await tx.run(`DELETE FROM ${table} WHERE ${column} = ? AND NOT EXISTS (${owner})`, userId, userId)
+      await tx.run(`UPDATE ${table} SET ${column} = (${owner} LIMIT 1) WHERE ${column} = ?`, userId, userId)
+    }
+    for (const table of ['reviews', 'tokens', 'sessions', 'members']) await tx.run(`DELETE FROM ${table} WHERE user_id = ?`, userId)
+    if ((await tx.run('DELETE FROM users WHERE id = ?', userId)) !== 1) throw new AccountError('No such account.')
+    return plan
+  })
+  const root = resolve(process.env.DATA_DIR ?? 'data')
+  for (const { id } of plan.workspaces) {
+    if (SAFE_ID.test(id)) await rm(join(root, 'workspaces', id), { recursive: true, force: true }).catch((error) => console.error(`Could not remove the files of workspace ${id}:`, error))
+  }
+  return plan
+}

@@ -1,4 +1,4 @@
-import { BookOpen, ChevronsUpDown, Cpu, Download, KeyRound, LogOut, MoreHorizontal, PanelLeftClose, Plus, Sparkles, Trash2, Upload, Users } from 'lucide-react'
+import { BookOpen, ChevronsUpDown, Cpu, Download, KeyRound, LogOut, MoreHorizontal, PanelLeftClose, Plus, Sparkles, Trash2, Upload, UserCog, Users } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
 import { LESSON_TOKENS, PLANS } from '../../shared/plans'
 import type { AccountInfo, ModelTarget, ProjectSummary, ProviderInfo } from '../../shared/protocol'
@@ -17,6 +17,8 @@ interface Props {
   onSwitchWorkspace(id: string): void
   onResendVerification(): void
   onSignOut(): void
+  /** Opens the person's own account: their review, deleting the account. */
+  onOpenAccount(): void
   summaries: ProjectSummary[]
   activeId: string | null
   providers: ProviderInfo[]
@@ -41,7 +43,7 @@ export function timeAgo(iso: string): string {
   return relative.format(Math.round(hours / 24), 'day')
 }
 
-export function Sidebar({ account, onOpenBilling, onOpenTeam, onAddKey, onSwitchWorkspace, onResendVerification, onSignOut, summaries, activeId, providers, target, onTarget, onHome, onOpen, onExport, onDelete, onImport, onCollapse }: Props) {
+export function Sidebar({ account, onOpenAccount, onOpenBilling, onOpenTeam, onAddKey, onSwitchWorkspace, onResendVerification, onSignOut, summaries, activeId, providers, target, onTarget, onHome, onOpen, onExport, onDelete, onImport, onCollapse }: Props) {
   const importInput = useRef<HTMLInputElement>(null)
 
   return (
@@ -123,6 +125,7 @@ export function Sidebar({ account, onOpenBilling, onOpenTeam, onAddKey, onSwitch
         onOpenBilling={onOpenBilling}
         onOpenTeam={onOpenTeam}
         onSwitchWorkspace={onSwitchWorkspace}
+        onOpenAccount={onOpenAccount}
         onResendVerification={onResendVerification}
         onSignOut={onSignOut}
       />
@@ -242,9 +245,9 @@ function Picker({ label, value, children }: { label: string; value: string; chil
   )
 }
 
-type CardProps = Pick<Props, 'account' | 'onOpenBilling' | 'onOpenTeam' | 'onSwitchWorkspace' | 'onResendVerification' | 'onSignOut'>
+type CardProps = Pick<Props, 'account' | 'onOpenAccount' | 'onOpenBilling' | 'onOpenTeam' | 'onSwitchWorkspace' | 'onResendVerification' | 'onSignOut'>
 
-function AccountCard({ account, onOpenBilling, onOpenTeam, onSwitchWorkspace, onResendVerification, onSignOut }: CardProps) {
+function AccountCard({ account, onOpenAccount, onOpenBilling, onOpenTeam, onSwitchWorkspace, onResendVerification, onSignOut }: CardProps) {
   const { billing, workspaces, workspace } = account
   const plan = PLANS[billing.plan]
   return (
@@ -253,6 +256,9 @@ function AccountCard({ account, onOpenBilling, onOpenTeam, onSwitchWorkspace, on
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium" title={account.name}>
           {account.name}
         </span>
+        <Button variant="ghost" size="icon-sm" onClick={onOpenAccount} title="Account: your review, deleting the account">
+          <UserCog className="size-3.5" />
+        </Button>
         <Button variant="ghost" size="icon-sm" onClick={onSignOut} title="Sign out">
           <LogOut className="size-3.5" />
         </Button>

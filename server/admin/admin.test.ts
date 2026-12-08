@@ -10,6 +10,7 @@ import { Billing } from '../billing/service'
 import { DevBillingProvider } from '../billing/providers/dev'
 import { saveSubscription, subscriptionFor } from '../billing/repo'
 import type { Db } from '../db'
+import { saveReview } from '../reviews'
 import { freshDb } from '../test-db'
 import { adminApiConfig, adminRoutes, type AdminApiConfig } from './api'
 import { HEADERS, sign } from './signature'
@@ -164,6 +165,40 @@ describe('admin API', () => {
 
     const log = await (await call('GET', '/audit').send()).json()
     assert.deepEqual(log.map((entry: { action: string }) => entry.action).slice(0, 4), ['workspace.set_plan', 'workspace.end_plan', 'workspace.extend_plan', 'workspace.set_plan'])
+  })
+
+  test('deleting a user needs a reason, follows the same rules as self-deletion, and is audited', async () => {
+    const ada = await signUp(db, 'ada@example.com', 'a strong password')
+    const preview = await (await call('GET', `/users/${ada.userId}/deletion`).send()).json()
+    assert.deepEqual(preview.workspaces.map((w: { id: string }) => w.id), [ada.workspaceId])
+    assert.equal((await call('POST', `/users/${ada.userId}/delete`, {}).send()).status, 400, 'a reason is required')
+
+    await db.run("INSERT INTO jobs (id, workspace_id, project_id, mode, prompt, status, created_at) VALUES ('j1', ?, 'p', 'lesson', 'x', 'running', ?)", ada.workspaceId, new Date().toISOString())
+    const refused = await call('POST', `/users/${ada.userId}/delete`, { reason: 'Asked by email' }).send()
+    assert.equal(refused.status, 409)
+    assert.match((await refused.json()).error, /being written/)
+
+    await db.run("UPDATE jobs SET status = 'failed'")
+    assert.equal((await call('POST', `/users/${ada.userId}/delete`, { reason: 'Asked by email' }).send()).status, 200)
+    assert.equal((await call('GET', `/users/${ada.userId}`).send()).status, 404)
+    const [entry] = await (await call('GET', `/audit?target=${ada.userId}`).send()).json()
+    assert.equal(entry.action, 'user.delete')
+    assert.equal(entry.details.email, 'ada@example.com')
+    assert.equal(entry.details.reason, 'Asked by email')
+  })
+
+  test('reviews are listed by status and published or hidden, with the admin recorded', async () => {
+    const ada = await signUp(db, 'ada@example.com', 'a strong password')
+    await saveReview(db, { ...ada, emailVerified: true }, { rating: 4, comment: 'Clear', author: 'Ada' })
+    assert.equal((await (await call('GET', '/overview').send()).json()).pendingReviews, 1)
+    const pending = await (await call('GET', '/reviews?status=pending').send()).json()
+    assert.equal(pending.total, 1)
+    const published = await (await call('POST', `/reviews/${pending.reviews[0].id}/publish`).send()).json()
+    assert.equal(published.status, 'published')
+    assert.equal(published.moderatedBy, ACTOR)
+    assert.equal((await call('POST', '/reviews/nope/hide').send()).status, 404)
+    const [entry] = await (await call('GET', `/audit?target=${ada.userId}`).send()).json()
+    assert.equal(entry.action, 'review.publish')
   })
 
   test('health reports jobs, exports and the system', async () => {

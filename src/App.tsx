@@ -14,6 +14,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AccountInfo, LessonImage } from '../shared/protocol'
 import { api, ApiError } from './api'
+import { AccountDialog } from './components/AccountDialog'
 import { BillingDialog } from './components/BillingDialog'
 import { PiBillingDialog } from './components/PiBillingDialog'
 import { ExportCard, useBackgroundExport } from './components/ExportCard'
@@ -103,6 +104,7 @@ export function App({ account, onAccountChange, onSignOut, initialNotice, initia
   const [limitReached, setLimitReached] = useState(false)
   const [notice, setNotice] = useState<string | null>(initialNotice)
   const [billingOpen, setBillingOpen] = useState(false)
+  const [accountOpen, setAccountOpen] = useState(false)
   const [teamOpen, setTeamOpen] = useState<WorkspaceTab | false>(false)
   const [shareOpen, setShareOpen] = useState(false)
   const [language, setLanguage] = useState<string>(DEFAULT_LANGUAGE)
@@ -315,6 +317,10 @@ export function App({ account, onAccountChange, onSignOut, initialNotice, initia
         setBillingOpen(true)
       }}
       onSignOut={onSignOut}
+      onOpenAccount={() => {
+        layout.closeDrawer()
+        setAccountOpen(true)
+      }}
       onOpenTeam={() => {
         layout.closeDrawer()
         setTeamOpen('team')
@@ -587,6 +593,13 @@ export function App({ account, onAccountChange, onSignOut, initialNotice, initia
         </div>
       )}
 
+      {accountOpen && (
+        <AccountDialog
+          account={account}
+          onResendVerification={() => api.resendVerification().then(() => setNotice(`We sent a new link to ${account.email}.`), onError)}
+          onClose={() => setAccountOpen(false)}
+        />
+      )}
       {billingOpen && (
         account.pi ? (
           <PiBillingDialog

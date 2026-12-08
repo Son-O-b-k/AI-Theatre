@@ -22,6 +22,9 @@ import type {
   ProviderCheck,
   StoredImage,
   ImageSearchResult,
+  OwnReview,
+  PublishedReviews,
+  DeletionPreview,
 } from '../shared/protocol'
 import type { Project } from './project'
 
@@ -64,6 +67,14 @@ export const api = {
   forgotPassword: (email: string) => call<void>('/api/auth/password/forgot', json('POST', { email })),
   resetPassword: (token: string, password: string) => call<{ email: string }>('/api/auth/password/reset', json('POST', { token, password })),
   switchWorkspace: (workspaceId: string) => call<void>('/api/auth/workspace', json('POST', { workspaceId })),
+
+  deletionPreview: () => call<DeletionPreview>('/api/account/deletion'),
+  deleteAccount: (confirmation: { password?: string; email?: string }) => call<void>('/api/account', json('DELETE', confirmation)),
+
+  publishedReviews: () => call<PublishedReviews>('/api/reviews'),
+  myReview: () => call<OwnReview | null>('/api/reviews/mine'),
+  saveReview: (review: { rating: number; comment: string; author: string }) => call<OwnReview>('/api/reviews/mine', json('PUT', review)),
+  deleteReview: () => call<void>('/api/reviews/mine', { method: 'DELETE' }),
 
   shareFor: (projectId: string) => call<Share | null>(`/api/shares?projectId=${encodeURIComponent(projectId)}`),
   share: (projectId: string) => call<Share>('/api/shares', json('POST', { projectId })),
