@@ -27,7 +27,7 @@ const ConfigSchema = z.discriminatedUnion('provider', [
 ])
 
 export async function loadBillingProvider(): Promise<BillingProvider> {
-  const file = process.env.BILLING_FILE ?? 'billing.json'
+  const file = process.env.BILLING_FILE || 'billing.json'
   if (!existsSync(file)) {
     if (process.env.NODE_ENV === 'production') throw new Error(`${file} is missing: configure a payment provider`)
     console.log('Billing: no billing.json, using the dev provider (no real payments)')

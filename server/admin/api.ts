@@ -246,7 +246,7 @@ export function adminRoutes(deps: Deps, config: AdminApiConfig | null) {
   app.post('/users/:id/resend-verification', async (c) => {
     const user = await userOr404(c.req.param('id'))
     if (user.email_verified_at) throw new HTTPException(409, { message: 'That email address is already confirmed.' })
-    const site = (process.env.PUBLIC_URL ?? '').replace(/\/$/, '')
+    const site = (process.env.PUBLIC_URL || '').replace(/\/$/, '')
     if (!site) throw new HTTPException(409, { message: 'PUBLIC_URL is not set on the app, so the link would have no address.' })
     const token = await createVerificationLink(db, user.id)
     await mailer.send(user.email, templates.verifyEmail({ url: `${site}/app/verify?token=${token}` }))

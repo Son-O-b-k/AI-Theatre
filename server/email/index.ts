@@ -21,18 +21,18 @@ export interface Mailer {
 export function createMailer(env = process.env): Mailer {
   if (env.SMTP_HOST) return smtpMailer(env)
   if (env.NODE_ENV === 'production') console.warn('Email: SMTP_HOST is not set; emails are written to the outbox and not delivered')
-  return outboxMailer(join(resolve(env.DATA_DIR ?? 'data'), 'outbox'))
+  return outboxMailer(join(resolve(env.DATA_DIR || 'data'), 'outbox'))
 }
 
 function smtpMailer(env: NodeJS.ProcessEnv): Mailer {
-  const port = Number(env.SMTP_PORT ?? 587)
+  const port = Number(env.SMTP_PORT || 587)
   const transport: Transporter = nodemailer.createTransport({
     host: env.SMTP_HOST,
     port,
     secure: env.SMTP_SECURE ? env.SMTP_SECURE === 'true' : port === 465,
     auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
   })
-  const from = env.EMAIL_FROM ?? env.SMTP_USER
+  const from = env.EMAIL_FROM || env.SMTP_USER
   if (!from) throw new Error('Set EMAIL_FROM (or SMTP_USER) to send email')
   console.log(`Email: sending through ${env.SMTP_HOST}:${port}`)
   return {

@@ -23,7 +23,7 @@ export const SESSION_COOKIE = 'session'
 
 /** The site's address for links in emails: PUBLIC_URL, else where the request came from. */
 export function siteUrl(c: Context): string {
-  return (process.env.PUBLIC_URL ?? c.req.header('origin') ?? new URL(c.req.url).origin).replace(/\/$/, '')
+  return (process.env.PUBLIC_URL || c.req.header('origin') || new URL(c.req.url).origin).replace(/\/$/, '')
 }
 
 /** Rejects requests without a valid session; otherwise exposes the account as c.var.account. */

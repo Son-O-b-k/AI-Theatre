@@ -1,0 +1,108 @@
+# AI Theatre with Postgres, and optionally the admin dashboard.
+#
+#   cp .env.example .env              # fill in at least the required values below
+#   docker compose up -d --build      # the app on http://localhost:8787
+#   docker compose --profile admin up -d --build   # also the dashboard (needs ../ai-theatre-admin)
+#
+# Settings come from .env next to this file (or the shell). Required ones stop `docker compose up`
+# with a message when missing: ${NAME:?message}. Optional ones fall back: ${NAME:-default}.
+# Put it behind a reverse proxy with https (Caddy, nginx, a load balancer) in production.
+
+name: ai-theatre
+
+x-app-env: &app-env
+  # ── Required ──
+  PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL, the address people use, e.g. https://theatre.example.com}
+  DATABASE_URL: postgres://${POSTGRES_USER:-theatre}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD (openssl rand -hex 24)}@db:5432/${POSTGRES_DB:-theatre}
+  # ── AI (at least one, or Ollama) ──
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+  AI_DEFAULT_PROVIDER: ${AI_DEFAULT_PROVIDER:-}
+  AI_DEFAULT_MODEL: ${AI_DEFAULT_MODEL:-}
+  ALLOW_PRIVATE_AI_URLS: ${ALLOW_PRIVATE_AI_URLS:-false}
+  # Your own providers.json / billing.json: put them in ./config (or CONFIG_DIR) and name them here,
+  # e.g. PROVIDERS_FILE=/config/providers.json
+  PROVIDERS_FILE: ${PROVIDERS_FILE:-}
+  BILLING_FILE: ${BILLING_FILE:-/config/billing.json}
+  LEMONSQUEEZY_API_KEY: ${LEMONSQUEEZY_API_KEY:-}
+  LEMONSQUEEZY_WEBHOOK_SECRET: ${LEMONSQUEEZY_WEBHOOK_SECRET:-}
+  # ── Email (without SMTP, emails are written to /data/outbox and not sent) ──
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_SECURE: ${SMTP_SECURE:-false}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASS: ${SMTP_PASS:-}
+  EMAIL_FROM: ${EMAIL_FROM:-}
+  # ── Optional ──
+  APP_SECRET: ${APP_SECRET:-}
+  PREMIUM_TTS_API_KEY: ${PREMIUM_TTS_API_KEY:-}
+  PREMIUM_TTS_BASE_URL: ${PREMIUM_TTS_BASE_URL:-}
+  PREMIUM_TTS_MODEL: ${PREMIUM_TTS_MODEL:-}
+  IMAGE_FETCH_CONTACT: ${IMAGE_FETCH_CONTACT:-}
+  # ── Admin API (off unless both are set; see the admin dashboard) ──
+  ADMIN_API_PATH: ${ADMIN_API_PATH:-/api/insider}
+  ADMIN_API_KEY_ID: ${ADMIN_API_KEY_ID:-}
+  ADMIN_API_SECRET: ${ADMIN_API_SECRET:-}
+  ADMIN_API_ALLOWED_IPS: ${ADMIN_API_ALLOWED_IPS:-}
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-theatre}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD (openssl rand -hex 24)}
+      POSTGRES_DB: ${POSTGRES_DB:-theatre}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # Not published: only the app reaches it, on the compose network.
+
+  app:
+    build: .
+    image: ai-theatre:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: *app-env
+    ports:
+      - "${APP_PORT:-8787}:8787"
+    volumes:
+      - data:/data
+      - ${CONFIG_DIR:-./config}:/config:ro
+
+  admin:
+    profiles: [admin]
+    build: ${ADMIN_REPO:-../ai-theatre-admin}
+    image: ai-theatre-admin:latest
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    # Its settings are checked when it starts (not here, so the app alone needs none of them):
+    # DASHBOARD_URL, ADMIN_API_KEY_ID, ADMIN_API_SECRET and DASHBOARD_SECRET (openssl rand -hex 32).
+    environment:
+      # The dashboard talks to the app over the compose network.
+      APP_URL: http://app:8787
+      DASHBOARD_URL: ${DASHBOARD_URL:-}
+      ADMIN_API_PATH: ${ADMIN_API_PATH:-/api/insider}
+      ADMIN_API_KEY_ID: ${ADMIN_API_KEY_ID:-}
+      ADMIN_API_SECRET: ${ADMIN_API_SECRET:-}
+      DASHBOARD_SECRET: ${DASHBOARD_SECRET:-}
+      TRUST_PROXY: ${TRUST_PROXY:-true}
+    ports:
+      # Only this machine: reach it through your https reverse proxy.
+      - "127.0.0.1:${DASHBOARD_PORT:-8790}:8790"
+    volumes:
+      - admin:/data
+
+volumes:
+  db:
+  data:
+  admin:

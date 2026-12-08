@@ -23,7 +23,7 @@ const EXTENSION = { mp4: 'mp4', scorm: 'zip' } as const
 /** Finished exports are kept this many per lesson and kind; older files are removed. */
 const KEEP = 2
 
-const exportsDir = (workspaceId: string) => join(resolve(process.env.DATA_DIR ?? 'data'), 'workspaces', workspaceId, 'exports')
+const exportsDir = (workspaceId: string) => join(resolve(process.env.DATA_DIR || 'data'), 'workspaces', workspaceId, 'exports')
 
 export class Exports {
   private readonly running = new Map<string, ExportStatus & { workspaceId: string }>()

@@ -13,7 +13,7 @@ function secretKey(): Buffer {
   if (key) return key
   let secret = process.env.APP_SECRET
   if (!secret) {
-    const file = join(resolve(process.env.DATA_DIR ?? 'data'), 'app-secret.key')
+    const file = join(resolve(process.env.DATA_DIR || 'data'), 'app-secret.key')
     if (!existsSync(file)) {
       mkdirSync(resolve(file, '..'), { recursive: true })
       writeFileSync(file, randomBytes(32).toString('base64'), { mode: 0o600 })

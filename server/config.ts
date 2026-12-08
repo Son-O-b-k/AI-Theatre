@@ -21,7 +21,7 @@ export type ProviderConfig = z.infer<typeof ProviderConfigSchema>
 export async function loadProviderConfigs(): Promise<ProviderConfig[]> {
 
   const file =
-    process.env.PROVIDERS_FILE ?? (existsSync('providers.json') ? 'providers.json' : 'providers.example.json')
+    process.env.PROVIDERS_FILE || (existsSync('providers.json') ? 'providers.json' : 'providers.example.json')
   const config = ConfigSchema.parse(JSON.parse(await readFile(file, 'utf8')))
   console.log(`Loaded ${config.providers.length} providers from ${file}`)
 

@@ -14,7 +14,7 @@ import { KokoroTTS } from 'kokoro-js'
 import type { SpeechClip, VoiceInfo } from '../shared/protocol'
 
 // Read when used: this module loads before the server reads .env.
-const clipsDir = () => join(resolve(process.env.DATA_DIR ?? 'data'), 'speech')
+const clipsDir = () => join(resolve(process.env.DATA_DIR || 'data'), 'speech')
 
 const MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX'
 const SAMPLE_RATE = 24_000
@@ -45,12 +45,12 @@ const PREMIUM_VOICES: VoiceInfo[] = [
 export const isPremium = (voice: string) => voice.startsWith('premium:')
 
 function premiumConfig() {
-  const apiKey = process.env.PREMIUM_TTS_API_KEY ?? process.env.OPENAI_API_KEY
+  const apiKey = process.env.PREMIUM_TTS_API_KEY || process.env.OPENAI_API_KEY
   return apiKey
     ? {
         apiKey,
-        baseUrl: (process.env.PREMIUM_TTS_BASE_URL ?? 'https://api.openai.com/v1').replace(/\/$/, ''),
-        model: process.env.PREMIUM_TTS_MODEL ?? 'gpt-4o-mini-tts',
+        baseUrl: (process.env.PREMIUM_TTS_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, ''),
+        model: process.env.PREMIUM_TTS_MODEL || 'gpt-4o-mini-tts',
       }
     : null
 }
@@ -67,7 +67,7 @@ let model: Promise<KokoroTTS> | null = null
 let queue: Promise<unknown> = Promise.resolve()
 
 function load(): Promise<KokoroTTS> {
-  env.cacheDir = join(resolve(process.env.DATA_DIR ?? 'data'), 'models')
+  env.cacheDir = join(resolve(process.env.DATA_DIR || 'data'), 'models')
   model ??= KokoroTTS.from_pretrained(MODEL, { dtype: 'q8', device: 'cpu' }).catch((error) => {
     model = null // try again on the next request
     throw error

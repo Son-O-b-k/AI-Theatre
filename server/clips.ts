@@ -11,7 +11,7 @@ const CLIP = /\/api\/speech\/([0-9a-f]{16}\.wav)/g
 const IMAGE = /\/api\/images\/([0-9a-f]{16}\.(?:png|jpg|webp|gif))/g
 const DAY = 24 * 60 * 60 * 1000
 
-const dataDir = () => resolve(process.env.DATA_DIR ?? 'data')
+const dataDir = () => resolve(process.env.DATA_DIR || 'data')
 
 async function filesIn(dir: string): Promise<string[]> {
   return readdir(dir).catch(() => [])

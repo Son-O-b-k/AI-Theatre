@@ -35,7 +35,7 @@ import { teamRoutes } from './routes/team'
 // Settings (database, payment and AI keys) can live in .env; see .env.example.
 if (existsSync('.env')) process.loadEnvFile('.env')
 
-const PORT = Number(process.env.PORT ?? 8787)
+const PORT = Number(process.env.PORT || 8787)
 
 const db = await openDb()
 const billing = new Billing(db, await loadBillingProvider())
@@ -50,6 +50,8 @@ await exports.recover()
 sweepClipsDaily(db)
 
 const app = new Hono()
+// For load balancers and the container's health check: the server is up and answering.
+app.get('/healthz', (c) => c.text('ok'))
 app.route('/api/auth', authRoutes(deps))
 app.route('/api/account', accountRoutes(deps))
 app.route('/api/reviews', reviewRoutes(deps))
