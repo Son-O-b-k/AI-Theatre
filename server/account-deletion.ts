@@ -12,11 +12,13 @@
 //
 // Everything in the database happens in one transaction, so a failure leaves the account whole.
 // Files are removed after it commits: a file left behind by a crash is unreachable and harmless.
+// Narration clips no other lesson uses are swept up afterwards.
 
 import { rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { MANUAL_PROVIDER } from './admin/plans'
 import { AccountError, passwordMatches } from './accounts'
+import { sweepClips } from './clips'
 import { effectivePlan } from './billing/entitlements'
 import { subscriptionFor } from './billing/repo'
 import type { Db } from './db'
@@ -124,5 +126,8 @@ export async function deleteAccount(db: Db, userId: string): Promise<DeletionPla
   for (const { id } of plan.workspaces) {
     if (SAFE_ID.test(id)) await rm(join(root, 'workspaces', id), { recursive: true, force: true }).catch((error) => console.error(`Could not remove the files of workspace ${id}:`, error))
   }
+  // Narration clips are shared by content: remove those no lesson uses any more. Clips from the last
+  // hour wait for the daily sweep, as another lesson may be recording the same line right now.
+  sweepClips(db, 60 * 60 * 1000).catch((error) => console.error('Could not remove narration clips:', error))
   return plan
 }
