@@ -2,7 +2,9 @@
 //
 // Off unless ADMIN_API_KEY_ID and ADMIN_API_SECRET (at least 32 characters) are set; then every
 // request must be signed with that secret (signature.ts): a request that is unsigned, altered,
-// older than five minutes or sent twice is refused before anything else runs. ADMIN_API_ALLOWED_IPS
+// older than five minutes or sent twice is refused before anything else runs. It lives at
+// ADMIN_API_PATH (/api/insider unless set; pick your own, e.g. /api/insider-<random>), and every
+// refusal looks exactly like a path that does not exist, so a stranger cannot tell it is there. ADMIN_API_ALLOWED_IPS
 // (comma-separated) can also limit where requests may come from. Browsers never call this API:
 // admins sign in to the dashboard, whose server signs each call and says which admin made it.
 // Every change is written to the admin_audit table with that admin, what changed and from where.
@@ -26,9 +28,20 @@ import { endManualPlan, extendManualPlan, MANUAL_PROVIDER, setManualPlan } from 
 import { HEADERS, MAX_SKEW_MS, signatureMatches } from './signature'
 
 export interface AdminApiConfig {
+  /** Where it is mounted, e.g. /api/insider-7f3a9c. */
+  path: string
   keyId: string
   secret: string
   allowedIps: string[]
+}
+
+export const DEFAULT_ADMIN_API_PATH = '/api/insider'
+
+/** Where the admin API is mounted: ADMIN_API_PATH, checked, or /api/insider. */
+export function adminApiPath(env = process.env): string {
+  const path = (env.ADMIN_API_PATH?.trim() || DEFAULT_ADMIN_API_PATH).replace(/\/+$/, '')
+  if (!/^\/api\/[A-Za-z0-9_-]{6,64}$/.test(path)) throw new Error('ADMIN_API_PATH must look like /api/insider-7f3a9c: /api/ and then 6 to 64 letters, digits, - or _.')
+  return path
 }
 
 /** The admin API's settings from the environment, or null when it is switched off. */
@@ -38,7 +51,7 @@ export function adminApiConfig(env = process.env): AdminApiConfig | null {
   if (!keyId || !secret) return null
   if (secret.length < 32) throw new Error('ADMIN_API_SECRET must be at least 32 characters (try: openssl rand -hex 32).')
   const allowedIps = (env.ADMIN_API_ALLOWED_IPS ?? '').split(',').map((ip) => ip.trim()).filter(Boolean)
-  return { keyId, secret, allowedIps }
+  return { path: adminApiPath(env), keyId, secret, allowedIps }
 }
 
 type AdminEnv = { Variables: { actor: string; ip: string; body: unknown } }
@@ -51,17 +64,18 @@ function verified(config: AdminApiConfig) {
   const seen = new Map<string, number>()
   return async (c: Context<AdminEnv>, next: () => Promise<void>) => {
     const ip = clientIp(c)
-    if (config.allowedIps.length && !config.allowedIps.includes(ip)) throw new HTTPException(403, { message: 'Not allowed from this address.' })
+    // Every refusal is the answer to a path that does not exist: a caller learns nothing, not even
+    // that the API is here, let alone which part was wrong.
+    const refuse = (): never => {
+      throw new HTTPException(404, { message: 'Not found' })
+    }
+    if (config.allowedIps.length && !config.allowedIps.includes(ip)) refuse()
 
     const header = (name: string) => c.req.header(name) ?? ''
     const timestamp = header(HEADERS.timestamp)
     const nonce = header(HEADERS.nonce)
     const actor = header(HEADERS.actor)
     const at = Number(timestamp)
-    // Every refusal says the same thing: a caller learns nothing about which part was wrong.
-    const refuse = () => {
-      throw new HTTPException(401, { message: 'Request not signed correctly.' })
-    }
     if (header(HEADERS.keyId) !== config.keyId) refuse()
     if (!/^\d{13}$/.test(timestamp) || Math.abs(Date.now() - at) > MAX_SKEW_MS) refuse()
     if (!/^[A-Za-z0-9_-]{16,128}$/.test(nonce) || !z.string().email().max(254).safeParse(actor).success) refuse()

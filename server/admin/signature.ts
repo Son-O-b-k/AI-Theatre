@@ -23,7 +23,7 @@ export const MAX_SKEW_MS = 5 * 60 * 1000
 
 export interface SignedParts {
   method: string
-  /** The path with its query string, exactly as sent: /api/admin/users?q=ada */
+  /** The path with its query string, exactly as sent: /api/insider/users?q=ada */
   path: string
   /** Milliseconds since 1970, as a string. */
   timestamp: string

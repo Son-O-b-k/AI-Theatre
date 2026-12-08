@@ -16,7 +16,7 @@ import { createMailer } from './email'
 import { Exports } from './exports'
 import { Jobs } from './lessons/jobs'
 import { createProvider } from './providers'
-import { adminApiConfig, adminRoutes } from './admin/api'
+import { adminApiConfig, adminApiPath, adminRoutes } from './admin/api'
 import { accountRoutes } from './routes/account'
 import { aiRoutes } from './routes/ai'
 import { authRoutes } from './routes/auth'
@@ -66,8 +66,10 @@ app.route('/api/images', imageRoutes(deps))
 app.route('/api/exports', exportRoutes(deps, exports))
 app.route('/api/projects', projectRoutes(deps))
 // Only the admin dashboard's server can use this, with signed requests (server/admin/api.ts).
-app.route('/api/admin', adminRoutes(deps, adminApiConfig()))
+app.route(adminApiPath(), adminRoutes(deps, adminApiConfig()))
 app.route('/api', aiRoutes(deps))
+// An API path that does not exist: always this answer (the admin API refuses the same way).
+app.all('/api/*', (c) => c.json({ error: 'Not found' }, 404))
 
 if (process.env.NODE_ENV === 'production') {
   // The landing page's voice clips: Hono has no type for AAC audio, and Safari will not play a clip

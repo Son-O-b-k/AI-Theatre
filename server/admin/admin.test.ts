@@ -15,7 +15,7 @@ import { freshDb } from '../test-db'
 import { adminApiConfig, adminRoutes, type AdminApiConfig } from './api'
 import { HEADERS, sign } from './signature'
 
-const CONFIG: AdminApiConfig = { keyId: 'dashboard', secret: 'a-test-secret-that-is-long-enough-0123456789', allowedIps: [] }
+const CONFIG: AdminApiConfig = { path: '/api/insider-test01', keyId: 'dashboard', secret: 'a-test-secret-that-is-long-enough-0123456789', allowedIps: [] }
 const ACTOR = 'ops@example.com'
 
 describe('admin API', () => {
@@ -36,7 +36,7 @@ describe('admin API', () => {
     const text = body ? JSON.stringify(body) : ''
     const timestamp = String(Date.now())
     const nonce = randomBytes(16).toString('hex')
-    const signature = sign(config.secret, { method, path: `/api/admin${path}`, timestamp, nonce, actor: ACTOR, body: text })
+    const signature = sign(config.secret, { method, path: `${CONFIG.path}${path}`, timestamp, nonce, actor: ACTOR, body: text })
     const headers: Record<string, string> = {
       [HEADERS.keyId]: config.keyId,
       [HEADERS.timestamp]: timestamp,
@@ -46,11 +46,11 @@ describe('admin API', () => {
       'content-type': 'application/json',
       ...tamper,
     }
-    const request = new Request(`http://localhost/api/admin${path}`, { method, headers, body: text || undefined })
+    const request = new Request(`http://localhost${CONFIG.path}${path}`, { method, headers, body: text || undefined })
     return { send: () => mounted().fetch(request.clone()), request }
   }
-  /** Mounted under /api/admin as in the server, so the signed path matches. */
-  const mounted = () => new Hono().route('/api/admin', app)
+  /** Mounted under its path as in the server, so the signed path matches. */
+  const mounted = () => new Hono().route(CONFIG.path, app)
 
   test('a signature is the same here and in the dashboard repo (fixed example)', () => {
     const signature = sign('vector-secret-0123456789abcdef0123456789', {
@@ -68,33 +68,39 @@ describe('admin API', () => {
     assert.equal(adminApiConfig({}), null)
     assert.throws(() => adminApiConfig({ ADMIN_API_KEY_ID: 'x', ADMIN_API_SECRET: 'short' }), /at least 32/)
     const off = adminRoutes({ db } as never, null)
-    assert.equal((await new Hono().route('/api/admin', off).request('/api/admin/overview')).status, 404)
+    assert.equal((await new Hono().route('/api/insider', off).request('/api/insider/overview')).status, 404)
+    const secret = 'x'.repeat(32)
+    assert.equal(adminApiConfig({ ADMIN_API_KEY_ID: 'x', ADMIN_API_SECRET: secret })?.path, '/api/insider')
+    assert.equal(adminApiConfig({ ADMIN_API_KEY_ID: 'x', ADMIN_API_SECRET: secret, ADMIN_API_PATH: '/api/insider-7f3a9c/' })?.path, '/api/insider-7f3a9c')
+    for (const bad of ['/admin', '/api/a', '/api/x/../y', '/api/has space']) assert.throws(() => adminApiConfig({ ADMIN_API_KEY_ID: 'x', ADMIN_API_SECRET: secret, ADMIN_API_PATH: bad }), /ADMIN_API_PATH/)
   })
 
-  test('only a correctly signed, fresh, unused request gets in', async () => {
+  test('only a correctly signed, fresh, unused request gets in; any other looks like a path that does not exist', async () => {
     assert.equal((await call('GET', '/overview').send()).status, 200)
 
     const refused = async (tamper: Partial<Record<string, string>>) => (await call('GET', '/overview', undefined, tamper).send()).status
-    assert.equal(await refused({ [HEADERS.signature]: '0'.repeat(64) }), 401, 'wrong signature')
-    assert.equal(await refused({ [HEADERS.keyId]: 'someone-else' }), 401, 'unknown key')
-    assert.equal(await refused({ [HEADERS.actor]: 'intruder@example.com' }), 401, 'actor changed after signing')
-    assert.equal(await refused({ [HEADERS.timestamp]: String(Date.now() - 10 * 60_000) }), 401, 'too old (and no longer matches)')
+    assert.equal(await refused({ [HEADERS.signature]: '0'.repeat(64) }), 404, 'wrong signature')
+    assert.equal(await refused({ [HEADERS.keyId]: 'someone-else' }), 404, 'unknown key')
+    assert.equal(await refused({ [HEADERS.actor]: 'intruder@example.com' }), 404, 'actor changed after signing')
+    assert.equal(await refused({ [HEADERS.timestamp]: String(Date.now() - 10 * 60_000) }), 404, 'too old (and no longer matches)')
     const stale = call('GET', '/overview', undefined, {}, CONFIG)
     assert.equal((await stale.send()).status, 200)
-    assert.equal((await stale.send()).status, 401, 'the same request sent twice')
+    assert.equal((await stale.send()).status, 404, 'the same request sent twice')
 
     // A body altered after signing.
     const { request } = call('POST', '/users/nobody/suspend', { reason: 'spam account' })
     const altered = new Request(request, { body: JSON.stringify({ reason: 'something else' }) })
-    assert.equal((await mounted().fetch(altered)).status, 401)
+    assert.equal((await mounted().fetch(altered)).status, 404)
 
     // Unsigned, as a browser would try.
-    assert.equal((await mounted().request('/api/admin/overview')).status, 401)
+    const unsigned = await mounted().request(`${CONFIG.path}/overview`)
+    assert.equal(unsigned.status, 404)
+    assert.deepEqual(await unsigned.json(), { error: 'Not found' }, 'the same answer as any unknown /api path')
   })
 
   test('an address allow-list is enforced', async () => {
     app = adminRoutes({ db } as never, { ...CONFIG, allowedIps: ['10.0.0.1'] })
-    assert.equal((await call('GET', '/overview').send()).status, 403)
+    assert.equal((await call('GET', '/overview').send()).status, 404)
   })
 
   test('suspending ends every session and refuses sign-in until lifted; both are audited', async () => {
