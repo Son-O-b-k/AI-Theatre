@@ -282,7 +282,7 @@ export function adminRoutes(deps: Deps, config: AdminApiConfig | null) {
     until.setMonth(until.getMonth() + change.months)
     await setManualPlan(db, workspace.id, change.plan, change.seats ?? null, until)
     if (change.name) await db.run('UPDATE workspaces SET name = ? WHERE id = ?', change.name, workspace.id)
-    await audit(db, c, 'workspace.set_plan', workspace.id, { ...change, until: until.toISOString(), previous: current ? { provider: current.provider, plan: current.plan, status: current.status } : null })
+    await audit(db, c, 'workspace.set_plan', workspace.id, { name: change.name ?? workspace.name, ...change, until: until.toISOString(), previous: current ? { provider: current.provider, plan: current.plan, status: current.status } : null })
     return c.json(await workspaceView(workspace.id))
   })
 
@@ -292,7 +292,7 @@ export function adminRoutes(deps: Deps, config: AdminApiConfig | null) {
     const until = await extendManualPlan(db, workspace.id, months).catch((error: Error) => {
       throw new HTTPException(409, { message: error.message })
     })
-    await audit(db, c, 'workspace.extend_plan', workspace.id, { months, until: until.toISOString() })
+    await audit(db, c, 'workspace.extend_plan', workspace.id, { name: workspace.name, months, until: until.toISOString() })
     return c.json(await workspaceView(workspace.id))
   })
 
@@ -301,7 +301,7 @@ export function adminRoutes(deps: Deps, config: AdminApiConfig | null) {
     await endManualPlan(db, workspace.id).catch((error: Error) => {
       throw new HTTPException(409, { message: error.message })
     })
-    await audit(db, c, 'workspace.end_plan', workspace.id)
+    await audit(db, c, 'workspace.end_plan', workspace.id, { name: workspace.name })
     return c.json(await workspaceView(workspace.id))
   })
 
