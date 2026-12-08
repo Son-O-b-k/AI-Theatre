@@ -228,4 +228,23 @@ export const MIGRATIONS: Migration[] = [
     );
     CREATE INDEX admin_audit_at ON admin_audit (at);`,
   ),
+  // Indexes for the lookups that run often or grow with the data: a user's workspaces (on every
+  // signed-in request), signing a user out everywhere, a workspace's lessons and exports, the jobs
+  // the server recovers and reports, a workspace's own AI keys, and the admin lists. IF NOT EXISTS
+  // keeps this safe where an index was already added by hand.
+  sql(
+    () => `
+    CREATE INDEX IF NOT EXISTS members_by_user ON members (user_id);
+    CREATE INDEX IF NOT EXISTS sessions_by_user ON sessions (user_id);
+    CREATE INDEX IF NOT EXISTS jobs_by_workspace ON jobs (workspace_id, created_at);
+    CREATE INDEX IF NOT EXISTS jobs_by_status ON jobs (status, created_at);
+    CREATE INDEX IF NOT EXISTS jobs_by_time ON jobs (created_at);
+    CREATE INDEX IF NOT EXISTS job_outputs_by_job ON job_outputs (job_id);
+    CREATE INDEX IF NOT EXISTS exports_by_project ON exports (workspace_id, project_id, kind, created_at);
+    CREATE INDEX IF NOT EXISTS exports_by_status ON exports (status, created_at);
+    CREATE INDEX IF NOT EXISTS exports_by_time ON exports (created_at);
+    CREATE INDEX IF NOT EXISTS workspace_providers_by_workspace ON workspace_providers (workspace_id);
+    CREATE INDEX IF NOT EXISTS users_by_created ON users (created_at);
+    CREATE INDEX IF NOT EXISTS admin_audit_by_target ON admin_audit (target, id);`,
+  ),
 ]
