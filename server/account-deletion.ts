@@ -23,6 +23,7 @@ import type { Db } from './db'
 import { ssoFor } from './sso'
 
 const SAFE_ID = /^[\w-]{1,64}$/
+const RENEWING = new Set<string>(['trialing', 'active', 'past_due'])
 
 /** Rows that belong to a workspace, children before parents (foreign keys are enforced). */
 const WORKSPACE_TABLES = [
@@ -61,8 +62,10 @@ export async function deletionPlan(db: Db, userId: string): Promise<DeletionPlan
   }
   for (const workspace of owned) {
     const subscription = await subscriptionFor(db, workspace.id)
+    // Only a subscription the payment service will charge again: not an invoiced plan, not one
+    // already cancelled, not one paid in advance for a fixed time.
     const renews =
-      subscription && subscription.provider !== MANUAL_PROVIDER && effectivePlan(subscription) !== 'free' && !subscription.cancelAtPeriodEnd && subscription.status !== 'cancelled'
+      subscription && subscription.provider !== MANUAL_PROVIDER && RENEWING.has(subscription.status) && !subscription.cancelAtPeriodEnd && effectivePlan(subscription) !== 'free'
     if (renews) throw new AccountError('Your subscription is still set to renew. Cancel it under your plan first, then delete your account.')
     const busy = await db.get<{ kind: string }>(
       "SELECT 'lesson' AS kind FROM jobs WHERE workspace_id = ? AND status = 'running' UNION ALL SELECT 'export' FROM exports WHERE workspace_id = ? AND status = 'running'",

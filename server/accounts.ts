@@ -36,9 +36,9 @@ async function hashPassword(password: string): Promise<string> {
 }
 
 async function verifyPassword(password: string, stored: string): Promise<boolean> {
-  // Accounts made by Pi sign-in have no password.
-  if (!stored.startsWith('scrypt:')) return false
-  const [, salt, expected] = stored.split(':')
+  const [scheme, salt, expected] = stored.split(':')
+  // Accounts made by single sign-on or another sign-in have no usable password.
+  if (scheme !== 'scrypt' || !salt || !expected) return false
   const actual = await hash(password, Buffer.from(salt, 'hex'), 64)
   return timingSafeEqual(actual, Buffer.from(expected, 'hex'))
 }
