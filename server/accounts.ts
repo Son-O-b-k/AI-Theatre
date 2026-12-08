@@ -46,7 +46,10 @@ interface UserRow {
   email: string
   password_hash: string
   email_verified_at: string | null
+  suspended_at: string | null
 }
+
+const SUSPENDED = 'This account is suspended. If you think this is a mistake, contact support.'
 
 /** Creates a user and their personal workspace. */
 export async function signUp(db: Db, email: string, password: string): Promise<Account> {
@@ -68,7 +71,29 @@ export async function signIn(db: Db, email: string, password: string): Promise<A
   await refuseIfSsoOnly(db, email)
   const user = await db.get<UserRow>('SELECT * FROM users WHERE email = ?', normalizeEmail(email))
   if (!user || !(await verifyPassword(password, user.password_hash))) throw new AccountError('Wrong email or password.')
+  // Said only after the right password, so it does not reveal which addresses have accounts.
+  if (user.suspended_at) throw new AccountError(SUSPENDED)
   return account(db, user)
+}
+
+/** Refuses a suspended user (single sign-on finds users without a password). */
+export async function refuseIfSuspended(db: Db, userId: string): Promise<void> {
+  if (await db.get('SELECT 1 FROM users WHERE id = ? AND suspended_at IS NOT NULL', userId)) throw new AccountError(SUSPENDED)
+}
+
+/**
+ * Suspends a user (by an admin): every session ends at once, and signing in is refused until the
+ * suspension is lifted. Their workspaces, lessons and subscription are left as they are.
+ */
+export async function suspendUser(db: Db, userId: string, reason: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.run('UPDATE users SET suspended_at = ?, suspended_reason = ? WHERE id = ?', now(), reason, userId)
+    await tx.run('DELETE FROM sessions WHERE user_id = ?', userId)
+  })
+}
+
+export async function unsuspendUser(db: Db, userId: string): Promise<void> {
+  await db.run('UPDATE users SET suspended_at = NULL, suspended_reason = NULL WHERE id = ?', userId)
 }
 
 /** A domain whose organisation enforces single sign-on cannot use passwords (server/sso.ts). */
@@ -112,7 +137,7 @@ export async function accountForSession(db: Db, token: string): Promise<Account 
     secretHash(token),
     now(),
   )
-  return row ? account(db, row, row.session_workspace) : null
+  return row && !row.suspended_at ? account(db, row, row.session_workspace) : null
 }
 
 /** Makes `workspaceId` the session's working workspace; the user must be a member. */
@@ -178,5 +203,7 @@ export async function resetPassword(db: Db, token: string, password: string): Pr
     await tx.run('DELETE FROM sessions WHERE user_id = ?', userId)
   })
   await markVerified(db, userId)
-  return account(db, (await db.get<UserRow>('SELECT * FROM users WHERE id = ?', userId))!)
+  const user = (await db.get<UserRow>('SELECT * FROM users WHERE id = ?', userId))!
+  if (user.suspended_at) throw new AccountError(SUSPENDED)
+  return account(db, user)
 }

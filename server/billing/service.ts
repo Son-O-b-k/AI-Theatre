@@ -129,7 +129,7 @@ export class Billing {
   private async requireSubscription(workspaceId: string): Promise<repo.Subscription> {
     const s = await repo.subscriptionFor(this.db, workspaceId)
     if (!s || effectivePlan(s) === 'free') throw new BillingError('This workspace has no active subscription.', 404)
-    // Plans sold by invoice (scripts/admin.ts) are changed by us, not through the payment service.
+    // Plans sold by invoice (server/admin/plans.ts) are changed by us, not through the payment service.
     if (s.provider !== this.provider.id) throw new BillingError('This plan is managed by invoice. Contact us to change it.', 409)
     return s
   }

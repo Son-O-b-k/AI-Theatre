@@ -193,4 +193,20 @@ export const MIGRATIONS: Migration[] = [
     ALTER TABLE jobs ADD COLUMN outline TEXT;
     ALTER TABLE jobs ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;`,
   ),
+  // Administration: accounts suspended by an admin, and a record of every admin action.
+  sql(
+    ({ autoId }) => `
+    ALTER TABLE users ADD COLUMN suspended_at TEXT;
+    ALTER TABLE users ADD COLUMN suspended_reason TEXT;
+    CREATE TABLE admin_audit (
+      id ${autoId},
+      at TEXT NOT NULL,
+      actor TEXT NOT NULL,
+      action TEXT NOT NULL,
+      target TEXT,
+      details TEXT,
+      ip TEXT
+    );
+    CREATE INDEX admin_audit_at ON admin_audit (at);`,
+  ),
 ]

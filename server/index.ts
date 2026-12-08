@@ -16,6 +16,7 @@ import { createMailer } from './email'
 import { Exports } from './exports'
 import { Jobs } from './lessons/jobs'
 import { createProvider } from './providers'
+import { adminApiConfig, adminRoutes } from './admin/api'
 import { aiRoutes } from './routes/ai'
 import { authRoutes } from './routes/auth'
 import { billingRoutes } from './routes/billing'
@@ -57,6 +58,8 @@ app.route('/api/sources', sourceRoutes(deps))
 app.route('/api/images', imageRoutes(deps))
 app.route('/api/exports', exportRoutes(deps, exports))
 app.route('/api/projects', projectRoutes(deps))
+// Only the admin dashboard's server can use this, with signed requests (server/admin/api.ts).
+app.route('/api/admin', adminRoutes(deps, adminApiConfig()))
 app.route('/api', aiRoutes(deps))
 
 if (process.env.NODE_ENV === 'production') {
