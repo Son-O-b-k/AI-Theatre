@@ -9,7 +9,7 @@ import { HTTPException } from 'hono/http-exception'
 import type { ProjectSummary } from '../shared/protocol'
 
 // Read when used: the server reads .env after its modules load, and tests point it elsewhere.
-const root = () => resolve(process.env.DATA_DIR ?? 'data')
+const root = () => resolve(process.env.DATA_DIR || 'data')
 
 const SAFE_ID = /^[\w-]{1,64}$/
 const SAFE_FILE = /^[\w-][\w.-]{0,99}$/

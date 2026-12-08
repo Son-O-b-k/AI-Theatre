@@ -16,7 +16,7 @@ const FONTS = [
 
 /** Paths of the stage's fonts as TrueType, converting from the npm packages the first time. */
 export async function stageFonts(): Promise<string[]> {
-  const dir = join(resolve(process.env.DATA_DIR ?? 'data'), 'fonts')
+  const dir = join(resolve(process.env.DATA_DIR || 'data'), 'fonts')
   return Promise.all(
     FONTS.map(async ({ name, woff }) => {
       const out = join(dir, `${name}.ttf`)

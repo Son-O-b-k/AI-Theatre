@@ -25,7 +25,7 @@ type Format = 'png' | 'jpg' | 'webp' | 'gif'
 
 const TYPES: Record<Format, string> = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' }
 
-const dir = () => join(resolve(process.env.DATA_DIR ?? 'data'), 'images')
+const dir = () => join(resolve(process.env.DATA_DIR || 'data'), 'images')
 export const imageFile = (name: string) => join(dir(), name)
 export const imageType = (name: string) => TYPES[name.split('.').pop() as Format] ?? 'application/octet-stream'
 

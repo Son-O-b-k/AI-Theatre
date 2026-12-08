@@ -22,10 +22,10 @@ export interface Db {
   close(): Promise<void>
 }
 
-export async function openDb(url = process.env.DATABASE_URL): Promise<Db> {
+export async function openDb(url = process.env.DATABASE_URL || undefined): Promise<Db> {
   const db = url?.startsWith('postgres')
     ? await (await import('./postgres')).openPostgres(url)
-    : (await import('./sqlite')).openSqlite(url ?? join(resolve(process.env.DATA_DIR ?? 'data'), 'app.db'))
+    : (await import('./sqlite')).openSqlite(url ?? join(resolve(process.env.DATA_DIR || 'data'), 'app.db'))
   await migrate(db)
   return db
 }

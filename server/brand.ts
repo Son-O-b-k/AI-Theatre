@@ -17,7 +17,7 @@ export const BrandColorsSchema = z.object({ background: hex, primary: hex, highl
 export const LOGO_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' }
 export const MAX_LOGO_BYTES = 512 * 1024
 
-const logoDir = (workspaceId: string) => join(resolve(process.env.DATA_DIR ?? 'data'), 'workspaces', workspaceId, 'brand')
+const logoDir = (workspaceId: string) => join(resolve(process.env.DATA_DIR || 'data'), 'workspaces', workspaceId, 'brand')
 
 export async function getBrand(db: Db, workspaceId: string): Promise<Brand | null> {
   const row = await db.get<{ brand: string | null }>('SELECT brand FROM workspaces WHERE id = ?', workspaceId)

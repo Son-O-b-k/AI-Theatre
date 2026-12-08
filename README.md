@@ -23,6 +23,30 @@ The landing page is at `/` (`src/landing/`) and the app at `/app`. The landing p
 
 `npm run build && npm start` serves the built app and API together on port 8787.
 
+## Run with Docker
+
+`Dockerfile` builds one image (the page and the API; about 1 GB, most of it the voice model's runtime).
+`compose.yaml` runs it with Postgres:
+
+```bash
+cp .env.example .env        # set at least PUBLIC_URL and POSTGRES_PASSWORD (openssl rand -hex 24)
+mkdir -p config && cp billing.example.json config/billing.json   # your payment settings (required in production)
+docker compose up -d --build                                     # http://localhost:8787
+```
+
+- Settings are read from `.env` as `${NAME}`. A required one that is missing stops `docker compose up`
+  with a message saying what to set. (Compose's own syntax: `${{ NAME }}` is Railway's and GitHub
+  Actions', and Compose refuses it.)
+- `config/` (or `CONFIG_DIR`) is mounted read-only at `/config`: `billing.json`, and `providers.json`
+  with `PROVIDERS_FILE=/config/providers.json` if you have your own.
+- Lessons, recordings, exports and the downloaded voice model are kept in the `data` volume; the
+  database in `db`. Postgres is not published outside the compose network.
+- With the admin dashboard checked out next to this folder (`../ai-theatre-admin`, or `ADMIN_REPO`):
+  set `ADMIN_API_KEY_ID`, `ADMIN_API_SECRET`, `ADMIN_API_PATH`, `DASHBOARD_URL` and `DASHBOARD_SECRET`,
+  then `docker compose --profile admin up -d --build`. It listens on 127.0.0.1:8790 only; add your first
+  admin with `docker compose exec admin npm run admins -- add you@example.com --role operator`.
+- Put both behind an https reverse proxy (Caddy, nginx, a load balancer). `/healthz` answers `ok`.
+
 ## Using it
 
 - **Home**: ask a question. **Full lesson** plans as many chapters as the topic needs and writes them one by one; **Single scene** writes one.

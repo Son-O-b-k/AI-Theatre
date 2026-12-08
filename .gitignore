@@ -6,3 +6,7 @@ data
 providers.json
 billing.json
 content/illustrations/preview.png
+
+# Your own providers.json / billing.json for Docker (compose.yaml mounts this folder)
+config/*
+!config/.gitkeep

@@ -1,0 +1,15 @@
+# Only what the image needs goes in; secrets and local data never do.
+.git
+.env
+.env.*
+!.env.example
+node_modules
+data
+dist
+dist-player
+providers.json
+billing.json
+docs
+*.log
+.DS_Store
+content/illustrations/preview.png

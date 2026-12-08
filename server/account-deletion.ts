@@ -139,7 +139,7 @@ export async function deleteAccount(db: Db, userId: string): Promise<DeletionPla
     if (gone !== 1) throw new AccountError('No such account.')
     return plan
   })
-  const root = resolve(process.env.DATA_DIR ?? 'data')
+  const root = resolve(process.env.DATA_DIR || 'data')
   for (const { id } of plan.workspaces) {
     if (SAFE_ID.test(id)) await rm(join(root, 'workspaces', id), { recursive: true, force: true }).catch((error) => console.error(`Could not remove the files of workspace ${id}:`, error))
   }
