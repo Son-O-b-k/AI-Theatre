@@ -10,7 +10,7 @@ import { HTTPException } from 'hono/http-exception'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 import { z } from 'zod'
 import type { SsoConnection } from '../shared/protocol'
-import { markVerified, normalizeEmail, signUp, userByEmail, type Account } from './accounts'
+import { markVerified, normalizeEmail, refuseIfSuspended, signUp, userByEmail, type Account } from './accounts'
 import { now, type Db } from './db'
 import { decrypt, encrypt } from './secrets'
 import { seatsFor, team } from './teams'
@@ -172,6 +172,7 @@ export async function completeLogin(db: Db, state: string, code: string): Promis
   // First sign-in: an account (with an unusable password) and a seat in the workspace.
   let userId = (await userByEmail(db, email))?.id
   if (!userId) userId = (await signUp(db, email, base64url(randomBytes(32)))).userId
+  await refuseIfSuspended(db, userId)
   await markVerified(db, userId)
   const member = await db.get('SELECT 1 FROM members WHERE workspace_id = ? AND user_id = ?', row.workspace_id, userId)
   if (!member) {

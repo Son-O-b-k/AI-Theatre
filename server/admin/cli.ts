@@ -1,43 +1,14 @@
-// Operations done by us rather than through the app: Teams plans are sold by quote and invoice,
-// so they are switched on here instead of through the payment service.
+// Admin operations from the command line, for when the dashboard (ai-theatre-admin) is not at hand:
+// invoiced plans (Teams is sold by quote and invoice, so it is switched on here).
 //
 //   npm run admin -- set-plan <owner email> teams --seats 10 --months 12 --name "Lagos Science School"
 //   npm run admin -- end-plan <owner email>
 
 import { existsSync } from 'node:fs'
-import { PLANS, type PlanId } from '../shared/plans'
-import { userByEmail, workspacesOf } from './accounts'
-import { saveSubscription, subscriptionFor } from './billing/repo'
-import { openDb, type Db } from './db'
-
-export const MANUAL_PROVIDER = 'manual'
-
-/** Puts the workspace on `plan` until `until`, billed outside the app. */
-export async function setManualPlan(db: Db, workspaceId: string, plan: PlanId, seats: number | null, until: Date): Promise<void> {
-  const existing = await subscriptionFor(db, workspaceId)
-  await saveSubscription(db, {
-    workspaceId,
-    provider: MANUAL_PROVIDER,
-    providerSubscriptionId: `manual-${workspaceId}`,
-    customerId: existing?.customerId ?? null,
-    plan,
-    interval: 'year',
-    status: 'active',
-    currentPeriodEnd: until.toISOString(),
-    cancelAtPeriodEnd: false,
-    previousPlan: null,
-    previousPlanUntil: null,
-    discountCode: null,
-    portalUrl: null,
-    seats,
-  })
-}
-
-export async function endManualPlan(db: Db, workspaceId: string): Promise<void> {
-  const existing = await subscriptionFor(db, workspaceId)
-  if (existing?.provider !== MANUAL_PROVIDER) throw new Error('That workspace is not on an invoiced plan.')
-  await saveSubscription(db, { ...existing, status: 'expired' })
-}
+import { PLANS, type PlanId } from '../../shared/plans'
+import { userByEmail, workspacesOf } from '../accounts'
+import { openDb, type Db } from '../db'
+import { endManualPlan, setManualPlan } from './plans'
 
 /** The workspace the person owns (their first one). */
 async function ownedWorkspace(db: Db, email: string): Promise<string> {

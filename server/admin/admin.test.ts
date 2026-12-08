@@ -1,0 +1,175 @@
+// Run with `npm test`. The admin API: nothing gets in without a correctly signed, fresh, unused
+// request; suspensions take effect at once; invoiced plans change only as asked; all of it is audited.
+
+import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
+import { beforeEach, describe, test } from 'node:test'
+import { Hono } from 'hono'
+import { accountForSession, createSession, piSignIn, signIn, signUp } from '../accounts'
+import { Billing } from '../billing/service'
+import { DevBillingProvider } from '../billing/providers/dev'
+import { saveSubscription, subscriptionFor } from '../billing/repo'
+import type { Db } from '../db'
+import { freshDb } from '../test-db'
+import { adminApiConfig, adminRoutes, type AdminApiConfig } from './api'
+import { HEADERS, sign } from './signature'
+
+const CONFIG: AdminApiConfig = { keyId: 'dashboard', secret: 'a-test-secret-that-is-long-enough-0123456789', allowedIps: [] }
+const ACTOR = 'ops@example.com'
+
+describe('admin API', () => {
+  let db: Db
+  let app: ReturnType<typeof adminRoutes>
+  const sent: string[] = []
+
+  beforeEach(async () => {
+    db = await freshDb()
+    sent.length = 0
+    process.env.PUBLIC_URL = 'https://theatre.example'
+    const mailer = { send: async (to: string) => void sent.push(to) }
+    app = adminRoutes({ db, billing: new Billing(db, new DevBillingProvider()), providers: new Map(), mailer } as never, CONFIG)
+  })
+
+  /** A request as the dashboard sends it; `tamper` changes it after signing. */
+  function call(method: string, path: string, body?: object, tamper: Partial<Record<string, string>> = {}, config = CONFIG) {
+    const text = body ? JSON.stringify(body) : ''
+    const timestamp = String(Date.now())
+    const nonce = randomBytes(16).toString('hex')
+    const signature = sign(config.secret, { method, path: `/api/admin${path}`, timestamp, nonce, actor: ACTOR, body: text })
+    const headers: Record<string, string> = {
+      [HEADERS.keyId]: config.keyId,
+      [HEADERS.timestamp]: timestamp,
+      [HEADERS.nonce]: nonce,
+      [HEADERS.actor]: ACTOR,
+      [HEADERS.signature]: signature,
+      'content-type': 'application/json',
+      ...tamper,
+    }
+    const request = new Request(`http://localhost/api/admin${path}`, { method, headers, body: text || undefined })
+    return { send: () => mounted().fetch(request.clone()), request }
+  }
+  /** Mounted under /api/admin as in the server, so the signed path matches. */
+  const mounted = () => new Hono().route('/api/admin', app)
+
+  test('a signature is the same here and in the dashboard repo (fixed example)', () => {
+    const signature = sign('vector-secret-0123456789abcdef0123456789', {
+      method: 'POST',
+      path: '/api/admin/users/u1/suspend?x=1',
+      timestamp: '1767225600000',
+      nonce: 'abcdefghijklmnop',
+      actor: 'admin@example.com',
+      body: '{"reason":"spam"}',
+    })
+    assert.equal(signature, '959123d20d42c980caf75879176ec05ec07082bc66e83f79a9284fd76ad3e216')
+  })
+
+  test('switched off unless configured, and a weak secret is refused at start-up', async () => {
+    assert.equal(adminApiConfig({}), null)
+    assert.throws(() => adminApiConfig({ ADMIN_API_KEY_ID: 'x', ADMIN_API_SECRET: 'short' }), /at least 32/)
+    const off = adminRoutes({ db } as never, null)
+    assert.equal((await new Hono().route('/api/admin', off).request('/api/admin/overview')).status, 404)
+  })
+
+  test('only a correctly signed, fresh, unused request gets in', async () => {
+    assert.equal((await call('GET', '/overview').send()).status, 200)
+
+    const refused = async (tamper: Partial<Record<string, string>>) => (await call('GET', '/overview', undefined, tamper).send()).status
+    assert.equal(await refused({ [HEADERS.signature]: '0'.repeat(64) }), 401, 'wrong signature')
+    assert.equal(await refused({ [HEADERS.keyId]: 'someone-else' }), 401, 'unknown key')
+    assert.equal(await refused({ [HEADERS.actor]: 'intruder@example.com' }), 401, 'actor changed after signing')
+    assert.equal(await refused({ [HEADERS.timestamp]: String(Date.now() - 10 * 60_000) }), 401, 'too old (and no longer matches)')
+    const stale = call('GET', '/overview', undefined, {}, CONFIG)
+    assert.equal((await stale.send()).status, 200)
+    assert.equal((await stale.send()).status, 401, 'the same request sent twice')
+
+    // A body altered after signing.
+    const { request } = call('POST', '/users/nobody/suspend', { reason: 'spam account' })
+    const altered = new Request(request, { body: JSON.stringify({ reason: 'something else' }) })
+    assert.equal((await mounted().fetch(altered)).status, 401)
+
+    // Unsigned, as a browser would try.
+    assert.equal((await mounted().request('/api/admin/overview')).status, 401)
+  })
+
+  test('an address allow-list is enforced', async () => {
+    app = adminRoutes({ db } as never, { ...CONFIG, allowedIps: ['10.0.0.1'] })
+    assert.equal((await call('GET', '/overview').send()).status, 403)
+  })
+
+  test('suspending ends every session and refuses sign-in until lifted; both are audited', async () => {
+    const ada = await signUp(db, 'ada@example.com', 'a strong password')
+    const { token } = await createSession(db, ada.userId)
+    assert.ok(await accountForSession(db, token))
+
+    const found = await (await call('GET', '/users?q=ADA').send()).json()
+    assert.deepEqual(found.users.map((u: { email: string }) => u.email), ['ada@example.com'])
+
+    assert.equal((await call('POST', `/users/${ada.userId}/suspend`, { reason: 'x' }).send()).status, 400, 'a reason is required')
+    const suspended = await (await call('POST', `/users/${ada.userId}/suspend`, { reason: 'Sending spam' }).send()).json()
+    assert.equal(suspended.suspended.reason, 'Sending spam')
+    assert.equal(await accountForSession(db, token), null, 'signed out at once')
+    await assert.rejects(signIn(db, 'ada@example.com', 'a strong password'), /suspended/)
+    await assert.rejects(signIn(db, 'ada@example.com', 'wrong password'), /Wrong email or password/, 'no hint without the password')
+
+    await call('POST', `/users/${ada.userId}/unsuspend`).send()
+    assert.ok(await signIn(db, 'ada@example.com', 'a strong password'))
+
+    const log = await (await call('GET', `/audit?target=${ada.userId}`).send()).json()
+    assert.deepEqual(log.map((entry: { action: string }) => entry.action), ['user.unsuspend', 'user.suspend'])
+    assert.equal(log[1].actor, ACTOR)
+    assert.equal(log[1].details.reason, 'Sending spam')
+  })
+
+  test('a Pi user is found by their Pi username, shown by it, and cannot sign in with Pi while suspended', async () => {
+    const pioneer = await piSignIn(db, { uid: 'pi-uid-1', username: 'ada_pi' })
+    const found = await (await call('GET', '/users?q=%40ada_pi').send()).json()
+    assert.deepEqual(found.users.map((u: { email: string }) => u.email), ['@ada_pi (Pi)'])
+    await call('POST', `/users/${pioneer.userId}/suspend`, { reason: 'Abusive lessons' }).send()
+    await assert.rejects(piSignIn(db, { uid: 'pi-uid-1', username: 'ada_pi' }), /suspended/)
+    await call('POST', `/users/${pioneer.userId}/unsuspend`).send()
+    assert.ok(await piSignIn(db, { uid: 'pi-uid-1', username: 'ada_pi' }))
+  })
+
+  test('verification is re-sent only to an unconfirmed address', async () => {
+    const ada = await signUp(db, 'ada@example.com', 'a strong password')
+    assert.equal((await call('POST', `/users/${ada.userId}/resend-verification`).send()).status, 200)
+    assert.deepEqual(sent, ['ada@example.com'])
+    await db.run('UPDATE users SET email_verified_at = ? WHERE id = ?', new Date().toISOString(), ada.userId)
+    assert.equal((await call('POST', `/users/${ada.userId}/resend-verification`).send()).status, 409)
+  })
+
+  test('invoiced plans are set, extended and ended; a plan paid online is not replaced without saying so', async () => {
+    const ada = await signUp(db, 'ada@example.com', 'a strong password')
+    const id = ada.workspaceId
+    const set = await (await call('POST', `/workspaces/${id}/plan`, { plan: 'teams', months: 12, seats: 10, name: 'Lagos Science School' }).send()).json()
+    assert.equal(set.billing.plan, 'teams')
+    assert.equal(set.subscription.seats, 10)
+    assert.equal(set.subscription.invoiced, true)
+    assert.equal(set.name, 'Lagos Science School')
+
+    const before = new Date((await subscriptionFor(db, id))!.currentPeriodEnd!)
+    await call('POST', `/workspaces/${id}/plan/extend`, { months: 3 }).send()
+    const after = new Date((await subscriptionFor(db, id))!.currentPeriodEnd!)
+    assert.ok(after.getTime() - before.getTime() > 85 * 86_400_000, 'three months later')
+
+    const ended = await (await call('POST', `/workspaces/${id}/plan/end`).send()).json()
+    assert.equal(ended.billing.plan, 'free')
+
+    // A workspace paying through the payment service.
+    const bo = await signUp(db, 'bo@example.com', 'a strong password')
+    const existing = (await subscriptionFor(db, id))!
+    await saveSubscription(db, { ...existing, workspaceId: bo.workspaceId, provider: 'lemonsqueezy', providerSubscriptionId: 'ls-1', plan: 'creator', status: 'active', currentPeriodEnd: new Date(Date.now() + 86_400_000 * 20).toISOString() })
+    assert.equal((await call('POST', `/workspaces/${bo.workspaceId}/plan`, { plan: 'teams', months: 12 }).send()).status, 409)
+    assert.equal((await call('POST', `/workspaces/${bo.workspaceId}/plan`, { plan: 'teams', months: 12, replacePaid: true }).send()).status, 200)
+
+    const log = await (await call('GET', '/audit').send()).json()
+    assert.deepEqual(log.map((entry: { action: string }) => entry.action).slice(0, 4), ['workspace.set_plan', 'workspace.end_plan', 'workspace.extend_plan', 'workspace.set_plan'])
+  })
+
+  test('health reports jobs, exports and the system', async () => {
+    const health = await (await call('GET', '/health').send()).json()
+    assert.equal(health.database, db.dialect)
+    assert.deepEqual(health.jobs, { running: [], failedLast24h: [] })
+    assert.ok(health.uptimeSeconds >= 0)
+  })
+})

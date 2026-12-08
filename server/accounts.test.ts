@@ -19,7 +19,7 @@ import {
   workspacesOf,
   type Account,
 } from './accounts'
-import { setManualPlan } from './admin'
+import { setManualPlan } from './admin/plans'
 import type { Db } from './db'
 import { createMailer, templates } from './email'
 import { acceptInvitation, invitationDetails, invite, removeMember, revokeInvitation, team } from './teams'
