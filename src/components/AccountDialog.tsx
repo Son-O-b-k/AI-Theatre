@@ -172,7 +172,7 @@ function DeleteTab({ account }: { account: AccountInfo }) {
     setBusy(true)
     setError(null)
     try {
-      await api.deleteAccount(preview.confirmWith === 'password' ? { password: secret } : { email: secret })
+      await api.deleteAccount(preview.confirmWith === 'password' ? { password: secret } : { text: secret })
       location.assign('/')
     } catch (e) {
       setError(message(e))
@@ -211,9 +211,9 @@ function DeleteTab({ account }: { account: AccountInfo }) {
         <p className="mt-3 text-sm text-dim">Any time left on your cancelled plan ends now and is not refunded.</p>
       )}
       <label className="mt-5 block">
-        <span className="text-sm font-medium">{preview.confirmWith === 'password' ? 'Your password, to confirm' : `Type ${account.email} to confirm`}</span>
+        <span className="text-sm font-medium">{preview.confirmWith === 'password' ? 'Your password, to confirm' : `Type ${preview.confirmText} to confirm`}</span>
         <input
-          type={preview.confirmWith === 'password' ? 'password' : 'email'}
+          type={preview.confirmWith === 'password' ? 'password' : 'text'}
           autoComplete={preview.confirmWith === 'password' ? 'current-password' : 'off'}
           required
           value={secret}

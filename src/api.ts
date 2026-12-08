@@ -68,7 +68,7 @@ export const api = {
   switchWorkspace: (workspaceId: string) => call<void>('/api/auth/workspace', json('POST', { workspaceId })),
 
   deletionPreview: () => call<DeletionPreview>('/api/account/deletion'),
-  deleteAccount: (confirmation: { password?: string; email?: string }) => call<void>('/api/account', json('DELETE', confirmation)),
+  deleteAccount: (confirmation: { password?: string; text?: string }) => call<void>('/api/account', json('DELETE', confirmation)),
 
   publishedReviews: () => call<PublishedReviews>('/api/reviews'),
   myReview: () => call<OwnReview | null>('/api/reviews/mine'),

@@ -115,8 +115,8 @@ describe('account deletion', () => {
 
     const sso = await signUp(db, 'sam@school.edu', 'unusable password')
     await db.run("INSERT INTO sso_connections (workspace_id, domain, issuer, client_id, client_secret, enforced, created_at) VALUES (?, 'school.edu', 'https://id', 'c', 's', 1, ?)", ada.workspaceId, new Date().toISOString())
-    await assert.rejects(confirmDeletion(db, sso, { email: 'other@school.edu' }), /Type your email/)
-    await confirmDeletion(db, sso, { email: ' Sam@School.edu ' })
+    await assert.rejects(confirmDeletion(db, sso, { text: 'other@school.edu' }), /Type sam@school.edu exactly/)
+    await confirmDeletion(db, sso, { text: ' Sam@School.edu ' })
   })
 })
 

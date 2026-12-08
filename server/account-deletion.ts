@@ -16,7 +16,7 @@
 import { rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { MANUAL_PROVIDER } from './admin/plans'
-import { AccountError, normalizeEmail, passwordMatches } from './accounts'
+import { AccountError, passwordMatches } from './accounts'
 import { effectivePlan } from './billing/entitlements'
 import { subscriptionFor } from './billing/repo'
 import type { Db } from './db'
@@ -78,16 +78,24 @@ export async function deletionPlan(db: Db, userId: string): Promise<DeletionPlan
   return { workspaces: owned.map(strip), leaves: memberships.filter((m) => m.role !== 'owner').map(strip) }
 }
 
+/** How the person confirms: their password, or, without a usable one, a text typed out exactly. */
+export type Confirmation = { confirmWith: 'password' } | { confirmWith: 'text'; confirmText: string }
+
 /**
  * The person deleting their own account proves it is them once more: their password, or, where
  * their organisation signs in only with single sign-on (no usable password), their email typed out.
  */
-export async function confirmDeletion(db: Db, user: { userId: string; email: string }, confirmation: { password?: string; email?: string }): Promise<void> {
-  if ((await ssoFor(db, user.email)).enforced) {
-    if (normalizeEmail(confirmation.email ?? '') !== user.email) throw new AccountError('Type your email address exactly to confirm.')
+export async function confirmationFor(db: Db, user: { email: string }): Promise<Confirmation> {
+  return (await ssoFor(db, user.email)).enforced ? { confirmWith: 'text', confirmText: user.email } : { confirmWith: 'password' }
+}
+
+export async function confirmDeletion(db: Db, user: { userId: string; email: string }, given: { password?: string; text?: string }): Promise<void> {
+  const how = await confirmationFor(db, user)
+  if (how.confirmWith === 'text') {
+    if ((given.text ?? '').trim().toLowerCase() !== how.confirmText.toLowerCase()) throw new AccountError(`Type ${how.confirmText} exactly to confirm.`)
     return
   }
-  if (!confirmation.password || !(await passwordMatches(db, user.userId, confirmation.password))) throw new AccountError('That password is not right.')
+  if (!given.password || !(await passwordMatches(db, user.userId, given.password))) throw new AccountError('That password is not right.')
 }
 
 /** Deletes the account and what it alone owns. Returns what was removed. */
