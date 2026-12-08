@@ -2,7 +2,7 @@
 
 Ask it to teach you something and it writes an animated, narrated SVG lesson. Theatre.js animates it, and you can keep editing it.
 
-- **Teach me**: the AI plans a 3–6 chapter lesson, then writes each chapter as its own scene.
+- **Teach me**: the AI plans a lesson of as many chapters as the topic needs (one for a single idea, usually up to six), then writes each chapter as its own scene.
 - **One scene**: a single animated explainer.
 - **Refine**: rewrite the selected scene from a follow-up prompt.
 
@@ -25,7 +25,7 @@ The landing page is at `/` (`src/landing/`) and the app at `/app`. The landing p
 
 ## Using it
 
-- **Home**: ask a question. **Full lesson** plans 3–6 chapters and writes them one by one; **Single scene** writes one.
+- **Home**: ask a question. **Full lesson** plans as many chapters as the topic needs and writes them one by one; **Single scene** writes one.
 - **Source**: attach a PDF, Word (.docx) or text file, or paste long text into the box, and the lesson is taught from it rather than from what the model already knows. The server reads the document's text (`server/sources.ts`) and keeps nothing; the text goes to the model with the outline and every chapter, so it is capped at about 3,000 words (`MAX_SOURCE_CHARS`) and a lesson with a long source uses more of the allowance. With Ollama, the model's context length must be large enough to hold it (`OLLAMA_CONTEXT_LENGTH`).
 - While chapters are being written, the panel on the right shows the outline. Click the chapter marked *Writing now* to watch it being drawn live, or watch a finished chapter in the meantime.
 - **Playback**: chapters play one after another. The progress bar has a tick for each narration line. The space bar plays and pauses. Click any line in **Transcript** to jump to it, or press **Edit** there to change the narration.
@@ -87,7 +87,7 @@ prompt ─▶ server/lessons/jobs.ts  a job on the server, metered, streamed to 
 
   An element mentioned again on a later board carries over and glides to its new place. The system prompt is in `src/ai/prompts.ts`.
 - **Landing page demos** (`src/landing/demos.ts`). Three short lessons written by hand in the scene language (everyday, science, money), so the landing page shows what the app draws without depending on a model. `npm run landing:demos` checks their layout, records their narration with the app's voice into `public/landing/`, and writes `src/landing/demos.json`; a test fails if a demo's text and its recording drift apart. The page rotates them, shows captions while muted, and gives visitors who prefer reduced motion a still frame.
-- **Content** (`content/`, see its [README](content/README.md)). The icons, the illustrations and the lesson rules (3–6 chapters usually, at most 20; at most 24 beats per chapter; a new board past 12 shapes) live outside the code. `npm run check:content` checks them, rebuilds every drawing from safe shapes only, and compiles them into `src/scene/library.generated.json`; `npm run preview:content` draws all illustrations into one picture.
+- **Content** (`content/`, see its [README](content/README.md)). The icons, the illustrations and the lesson rules (as many chapters as the topic needs, usually 1–6, at most 20; at most 24 beats per chapter; a new board past 12 shapes) live outside the code. `npm run check:content` checks them, rebuilds every drawing from safe shapes only, and compiles them into `src/scene/library.generated.json`; `npm run preview:content` draws all illustrations into one picture.
 - **Layout engine** (`src/scene/layout.ts`). Places every board: a uniform grid of cells sized to the largest shape (labels included), scaled to fit the safe area between the title and the captions. Notes go under the diagram, gaps leave room for arrows and their labels, and links bend around any shape they would cross. When shapes are placed relative to each other (or the layout is a tree), it builds a tree of branches at each shape's real size instead, keeps whole branches apart, and widens the gaps when the arrangement has to shrink so arrows stay long enough to read. Arrows to a group end at its frame. Drawings are trimmed to what is drawn (`scripts/content.ts`), so arrows meet the drawing itself.
 - **Compiler** (`src/scene/compile.ts`). Turns beats into keyframes. A beat lasts as long as its narration (or its animations, if longer), boards replace each other, and anything declared but never shown appears when it becomes relevant.
 - **Forgiving parser** (`src/scene/scene.ts`). Common model mistakes are repaired rather than rejected: invented element kinds, unknown colours, links written before their shapes, actions with extra fields, and ids that were used but never declared (drawn as labelled boxes). Anything still unusable is listed under the prompt.
