@@ -109,6 +109,9 @@ describe('account deletion', () => {
     await assert.rejects(confirmDeletion(db, ada, { password: 'wrong' }), /password is not right/)
     await assert.rejects(confirmDeletion(db, ada, {}), /password is not right/)
     await confirmDeletion(db, ada, { password: 'first password' })
+    // An account with no usable password is refused, not an error.
+    await db.run("UPDATE users SET password_hash = 'none' WHERE id = ?", ada.userId)
+    await assert.rejects(confirmDeletion(db, ada, { password: 'none' }), /password is not right/)
 
     const sso = await signUp(db, 'sam@school.edu', 'unusable password')
     await db.run("INSERT INTO sso_connections (workspace_id, domain, issuer, client_id, client_secret, enforced, created_at) VALUES (?, 'school.edu', 'https://id', 'c', 's', 1, ?)", ada.workspaceId, new Date().toISOString())
