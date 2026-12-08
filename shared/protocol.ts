@@ -327,7 +327,7 @@ export interface PublishedReviews {
 }
 
 /** `GET /api/account/deletion`: what deleting the account would remove, or why it cannot be deleted yet. */
-export type DeletionPreview = { confirmWith: 'password' | 'email' } & (
+export type DeletionPreview = ({ confirmWith: 'password' } | { confirmWith: 'text'; confirmText: string }) & (
   | { allowed: true; workspaces: { id: string; name: string }[]; leaves: { id: string; name: string }[] }
   | { allowed: false; reason: string }
 )
