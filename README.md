@@ -41,7 +41,7 @@ docker compose up -d --build                                     # http://localh
   with `PROVIDERS_FILE=/config/providers.json` if you have your own.
 - Lessons, recordings, exports and the downloaded voice model are kept in the `data` volume; the
   database in `db`. Postgres is not published outside the compose network.
-- With the admin dashboard checked out next to this folder (`../ai-theatre-dashboard`, or `ADMIN_REPO`):
+- With the admin dashboard (repo `ai-theatre-dashboard`) checked out next to this folder as `../ai-theatre-admin` (or set `ADMIN_REPO` to its folder):
   set `ADMIN_API_KEY_ID`, `ADMIN_API_SECRET`, `ADMIN_API_PATH`, `DASHBOARD_URL` and `DASHBOARD_SECRET`,
   then `docker compose --profile admin up -d --build`. It listens on 127.0.0.1:8790 only; add your first
   admin with `docker compose exec admin npm run admins -- add you@example.com --role operator`.
