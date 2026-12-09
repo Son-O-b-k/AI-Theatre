@@ -77,7 +77,7 @@ export function Landing() {
       <Header />
       <main>
         <Hero />
-        <Section id="how" number="1" title="How it works">
+        <Section id="how" act="I" title="How it works">
           <ol className="grid gap-8 sm:grid-cols-3 sm:gap-10">
             {STEPS.map((step, i) => (
               <li key={step.title}>
@@ -89,7 +89,7 @@ export function Landing() {
           </ol>
         </Section>
 
-        <Section id="who" number="2" title="Who it’s for">
+        <Section id="who" act="II" title="Who it’s for">
           <div className="grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3">
             {AUDIENCES.map((a) => (
               <div key={a.who} className="bg-raised p-6">
@@ -108,7 +108,7 @@ export function Landing() {
           </dl>
         </Section>
 
-        <Section id="pricing" number="3" title="Pricing" aside="Early access pricing. Yearly plans include 2 months free.">
+        <Section id="pricing" act="III" title="Pricing" aside="Early access pricing. Yearly plans include 2 months free.">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {CARDS.map((plan) => (
               <PlanCard key={plan.id} plan={plan} />
@@ -116,7 +116,7 @@ export function Landing() {
           </div>
         </Section>
 
-        <Section id="faq" number="4" title="Questions">
+        <Section id="faq" act="IV" title="Questions">
           <div className="divide-y divide-line border-y border-line">
             {FAQ.map(([question, answer]) => (
               <details key={question} className="group py-4">
@@ -201,15 +201,16 @@ function Underlined({ children }: { children: ReactNode }) {
   )
 }
 
-function Section({ id, number, title, aside, children }: { id: string; number: string; title: string; aside?: string; children: ReactNode }) {
+/** Sections are the acts of the page: a small "Act I" above each heading. */
+function Section({ id, act, title, aside, children }: { id: string; act: string; title: string; aside?: string; children: ReactNode }) {
   return (
     <section id={id} className="scroll-mt-16 border-t border-line">
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
         <div className="mb-10 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-          <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl">
-            <span className="mr-3 text-faint italic">§{number}</span>
-            {title}
-          </h2>
+          <div>
+            <p className="mb-2 font-serif text-lg text-accent italic">Act {act}</p>
+            <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl">{title}</h2>
+          </div>
           {aside && <p className="text-sm text-faint">{aside}</p>}
         </div>
         {children}
