@@ -1,4 +1,4 @@
-// Signed requests between the admin dashboard (its own repo, ai-theatre-admin) and this app's
+// Signed requests between the admin dashboard (its own repo, ai-theatre-dashboard) and this app's
 // admin API. The dashboard's server holds a key id and a secret; every request carries an HMAC of
 // everything that matters about it, so it cannot be forged, altered or replayed.
 //

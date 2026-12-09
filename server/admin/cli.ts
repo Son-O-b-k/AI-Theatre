@@ -1,4 +1,4 @@
-// Admin operations from the command line, for when the dashboard (ai-theatre-admin) is not at hand:
+// Admin operations from the command line, for when the dashboard (ai-theatre-dashboard) is not at hand:
 // invoiced plans (Teams is sold by quote and invoice, so it is switched on here).
 //
 //   npm run admin -- set-plan <owner email> teams --seats 10 --months 12 --name "Lagos Science School"

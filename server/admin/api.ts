@@ -1,4 +1,4 @@
-// The admin API, used only by the admin dashboard's server (its own repo, ai-theatre-admin).
+// The admin API, used only by the admin dashboard's server (its own repo, ai-theatre-dashboard).
 //
 // Off unless ADMIN_API_KEY_ID and ADMIN_API_SECRET (at least 32 characters) are set; then every
 // request must be signed with that secret (signature.ts): a request that is unsigned, altered,
