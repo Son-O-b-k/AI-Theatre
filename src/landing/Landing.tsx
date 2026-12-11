@@ -291,6 +291,14 @@ function Footer() {
   return (
     <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-10 text-sm text-faint sm:px-6">
       <Logo className="text-ink" />
+      <nav className="flex gap-6">
+        <a href="/privacy" className="hover:text-ink">
+          Privacy
+        </a>
+        <a href="/terms" className="hover:text-ink">
+          Terms
+        </a>
+      </nav>
       <p>© {new Date().getFullYear()} AI Theatre</p>
     </footer>
   )

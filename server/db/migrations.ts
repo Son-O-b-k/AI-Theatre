@@ -246,4 +246,24 @@ export const MIGRATIONS: Migration[] = [
     );
     CREATE INDEX reviews_by_status ON reviews (status, updated_at);`,
   ),
+  // The privacy policy and terms, edited from the dashboard: one row per document and language (the
+  // text shipped in content/legal is used until an admin saves one). Site settings hold what the
+  // documents name in every language: who runs the site and how to reach them.
+  sql(
+    () => `
+    CREATE TABLE legal_documents (
+      kind TEXT NOT NULL CHECK (kind IN ('privacy', 'terms')),
+      lang TEXT NOT NULL,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      updated_by TEXT,
+      PRIMARY KEY (kind, lang)
+    );
+    CREATE TABLE site_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );`,
+  ),
 ]

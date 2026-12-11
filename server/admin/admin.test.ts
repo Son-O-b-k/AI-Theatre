@@ -197,6 +197,24 @@ describe('admin API', () => {
     assert.equal(entry.action, 'review.publish')
   })
 
+  test('the privacy policy and terms are edited in any language, with every change audited', async () => {
+    const overview = await (await call('GET', '/legal').send()).json()
+    assert.deepEqual(overview.settings, { operator: '', contact: '' })
+    assert.equal((await call('PUT', '/legal/settings', { operator: 'Ada Ltd', contact: 'not an email' }).send()).status, 400)
+    assert.equal((await call('PUT', '/legal/settings', { operator: 'Ada Ltd', contact: 'hello@example.com' }).send()).status, 200)
+
+    const start = await (await call('GET', '/legal/terms/fr').send()).json()
+    assert.equal(start.lang, 'en', 'a new language starts from the English text')
+    assert.match(start.body, /\{\{operator\}\}/, 'with the placeholders kept')
+    const saved = await (await call('PUT', '/legal/terms/fr', { title: 'Conditions', body: 'Géré par {{operator}}.' }).send()).json()
+    assert.deepEqual([saved.lang, saved.updatedBy], ['fr', ACTOR])
+    assert.equal((await call('PUT', '/legal/cookies/fr', { title: 'x', body: 'y' }).send()).status, 400, 'only the two documents')
+    assert.equal((await call('DELETE', '/legal/terms/fr').send()).status, 204)
+    assert.equal((await call('DELETE', '/legal/terms/fr').send()).status, 409)
+    const actions = (await (await call('GET', '/audit').send()).json()).map((e: { action: string }) => e.action)
+    assert.deepEqual(actions.slice(0, 3), ['legal.delete', 'legal.save', 'legal.settings'])
+  })
+
   test('health reports jobs, exports and the system', async () => {
     const health = await (await call('GET', '/health').send()).json()
     assert.equal(health.database, db.dialect)

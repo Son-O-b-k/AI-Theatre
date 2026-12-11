@@ -27,6 +27,7 @@ import { jobRoutes } from './routes/jobs'
 import type { Deps } from './routes/context'
 import { projectRoutes } from './routes/projects'
 import { reviewRoutes } from './routes/reviews'
+import { legalRoutes } from './routes/legal'
 import { shareRoutes } from './routes/shares'
 import { sourceRoutes } from './routes/sources'
 import { imageRoutes } from './routes/images'
@@ -55,6 +56,7 @@ app.get('/healthz', (c) => c.text('ok'))
 app.route('/api/auth', authRoutes(deps))
 app.route('/api/account', accountRoutes(deps))
 app.route('/api/reviews', reviewRoutes(deps))
+app.route('/api/legal', legalRoutes(deps))
 app.route('/api/billing', billingRoutes(deps))
 app.route('/api/team', teamRoutes(deps))
 app.route('/api/brand', brandRoutes(deps))
