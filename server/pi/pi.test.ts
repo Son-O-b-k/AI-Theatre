@@ -14,14 +14,14 @@ import * as store from '../store'
 import { addWorkspaceProvider } from '../workspace-providers'
 import { freshDb } from '../test-db'
 import type { PiApi, PiPayment } from './api'
-import { approvePayment, completePayment, grantPlan, resumePayment } from './payments'
+import { approvePayment, completePayment, grantPlan, paymentsForAdmin, resumePayment, settlePayment } from './payments'
 
 const DAY = 24 * 60 * 60 * 1000
 
 /** Pi's Platform API, in memory: payments move through approve and complete like the real one. */
 function fakePi() {
   const payments = new Map<string, PiPayment>()
-  const calls = { approve: 0, complete: 0 }
+  const calls = { approve: 0, complete: 0, cancel: [] as string[] }
   const api: PiApi = {
     me: async (token) => {
       if (token !== 'token-for-ada') throw Object.assign(new Error('401'), { status: 401 })
@@ -41,6 +41,11 @@ function fakePi() {
       p.status.developer_completed = true
       return structuredClone(p)
     },
+    cancel: async (id) => {
+      calls.cancel.push(id)
+      payments.get(id)!.status.cancelled = true
+      return structuredClone(payments.get(id)!)
+    },
   }
   const create = (id: string, amount: number, metadata: unknown, user = 'uid-ada') =>
     payments.set(id, {
@@ -54,13 +59,13 @@ function fakePi() {
       status: { developer_approved: false, transaction_verified: false, developer_completed: false, cancelled: false, user_cancelled: false },
       transaction: null,
     })
-  /** The person signs in their wallet: the payment gets a transaction. */
-  const send = (id: string) => {
+  /** The person signs in their wallet: the payment gets a transaction, which Pi then verifies. */
+  const send = (id: string, verified = true) => {
     const p = payments.get(id)!
-    p.transaction = { txid: `tx-${id}`, verified: true, _link: '' }
-    p.status.transaction_verified = true
+    p.transaction = { txid: `tx-${id}`, verified, _link: '' }
+    p.status.transaction_verified = verified
   }
-  return { api, calls, create, send }
+  return { api, calls, create, send, payments }
 }
 
 describe('Pi', () => {
@@ -105,7 +110,7 @@ describe('Pi', () => {
     assert.equal(s.plan, 'creator')
     const days = (Date.parse(s.subscription!.currentPeriodEnd!) - Date.now()) / DAY
     assert.ok(days > 29.9 && days < 30.1, `about 30 days, got ${days}`)
-    assert.deepEqual(pi.calls, { approve: 1, complete: 1 })
+    assert.deepEqual(pi.calls, { approve: 1, complete: 1, cancel: [] })
   })
 
   test('the price, the payer and the plan are checked before approving', async () => {
@@ -116,12 +121,23 @@ describe('Pi', () => {
     pi.create('theirs', 15, { plan: 'creator', interval: 'month' }, 'uid-someone-else')
     await assert.rejects(approvePayment(db, pi.api, ada, 'theirs'), /someone else/)
     assert.equal(pi.calls.approve, 0)
+    // Refused payments of her own are cancelled so they do not block her next one; someone else's is left alone.
+    assert.deepEqual(pi.calls.cancel, ['cheap', 'teams'])
   })
 
   test('nothing is granted before the transaction is sent', async () => {
     pi.create('p1', 15, { plan: 'creator', interval: 'month' })
     await approvePayment(db, pi.api, ada, 'p1')
     await assert.rejects(completePayment(db, pi.api, ada, 'p1', 'tx-made-up'), /not been sent/)
+    assert.equal((await billing.summary(ada.workspaceId)).plan, 'free')
+  })
+
+  test('nothing is completed or granted until Pi has verified the transaction', async () => {
+    pi.create('p1', 15, { plan: 'creator', interval: 'month' })
+    await approvePayment(db, pi.api, ada, 'p1')
+    pi.send('p1', false)
+    await assert.rejects(completePayment(db, pi.api, ada, 'p1', 'tx-p1'), /not confirmed this transaction yet/)
+    assert.equal(pi.calls.complete, 0)
     assert.equal((await billing.summary(ada.workspaceId)).plan, 'free')
   })
 
@@ -145,17 +161,48 @@ describe('Pi', () => {
     await assert.rejects(approvePayment(db, pi.api, ada, 'p1'), /arranged with us directly/)
   })
 
-  test('a payment left half-way is finished at the next sign-in; one never sent is left to lapse', async () => {
+  test('a payment left half-way is finished at the next sign-in; one never sent is cancelled so it does not block the next', async () => {
     pi.create('sent', 150, { plan: 'creator', interval: 'year' })
     await approvePayment(db, pi.api, ada, 'sent')
     pi.send('sent')
     pi.create('unsent', 15, { plan: 'creator', interval: 'month' })
+    await approvePayment(db, pi.api, ada, 'unsent')
 
-    await resumePayment(db, pi.api, ada, 'unsent')
+    assert.equal(await resumePayment(db, pi.api, ada, 'unsent'), 'cancelled')
+    assert.deepEqual(pi.calls.cancel, ['unsent'])
     assert.equal((await billing.summary(ada.workspaceId)).plan, 'free')
-    await resumePayment(db, pi.api, ada, 'sent')
+    assert.equal(await resumePayment(db, pi.api, ada, 'sent'), 'completed')
+    assert.equal(await resumePayment(db, pi.api, ada, 'sent'), 'already completed')
     const s = await billing.summary(ada.workspaceId)
     assert.deepEqual([s.plan, s.subscription?.interval], ['creator', 'year'])
+
+    pi.create('theirs', 15, { plan: 'creator', interval: 'month' }, 'uid-someone-else')
+    await assert.rejects(resumePayment(db, pi.api, ada, 'theirs'), /someone else/)
+    assert.deepEqual(pi.calls.cancel, ['unsent'], 'not cancelled on their behalf')
+  })
+
+  test('an admin settles payments by id from what Pi says, even one we never recorded, and sees them listed', async () => {
+    // Sent, but the approval call never reached us (the app closed): we have no record of it.
+    pi.create('lost', 15, { plan: 'creator', interval: 'month' })
+    pi.payments.get('lost')!.status.developer_approved = true
+    pi.send('lost')
+    assert.deepEqual(await settlePayment(db, pi.api, 'lost'), { outcome: 'completed', userId: ada.userId })
+    assert.equal((await billing.summary(ada.workspaceId)).plan, 'creator')
+
+    pi.create('stuck', 15, { plan: 'creator', interval: 'month' })
+    await approvePayment(db, pi.api, ada, 'stuck')
+    assert.equal((await settlePayment(db, pi.api, 'stuck')).outcome, 'cancelled')
+    assert.equal((await settlePayment(db, pi.api, 'stuck')).outcome, 'already cancelled')
+
+    pi.create('stranger', 15, { plan: 'creator', interval: 'month' }, 'uid-never-signed-in')
+    pi.send('stranger')
+    await assert.rejects(settlePayment(db, pi.api, 'stranger'), /Nobody with this Pi account/)
+
+    const list = await paymentsForAdmin(db, null, 50, 0)
+    assert.deepEqual(list.counts, { approved: 0, completed: 1, cancelled: 1 })
+    const rows = list.payments.map((p) => [p.id, p.status, p.who]).sort((x, y) => x[0]!.localeCompare(y[0]!))
+    assert.deepEqual(rows, [['lost', 'completed', '@ada'], ['stuck', 'cancelled', '@ada']])
+    assert.equal((await paymentsForAdmin(db, 'completed', 50, 0)).payments[0]!.txid, 'tx-lost')
   })
 
   test('a prepaid plan ends on its date', async () => {

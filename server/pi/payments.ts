@@ -5,13 +5,16 @@
 //   1. the app calls Pi.createPayment; Pi asks our server to approve it      → approvePayment
 //   2. the person signs the transaction in their wallet
 //   3. Pi asks our server to complete it with the transaction id            → completePayment
-// The plan is granted only once Pi has accepted the completion. A payment left half-way (the app
-// closed after step 2) is offered again at the next sign-in and finished then  → resumePayment
+// The plan is granted only once Pi has verified the transaction and accepted the completion.
+// A payment left half-way is offered again at the next sign-in → resumePayment: finished if it was
+// sent, cancelled with Pi if not (Pi lets a person have only one open payment, so an abandoned one
+// would block the next). Admins settle the same way from the dashboard → settlePayment
 
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { PLAN_ORDER, PLANS, type Interval, type PlanId } from '../../shared/plans'
 import type { Account } from '../accounts'
+import { workspacesOf } from '../accounts'
 import { effectivePlan } from '../billing/entitlements'
 import { saveSubscription, subscriptionFor } from '../billing/repo'
 import { now, type Db } from '../db'
@@ -40,8 +43,10 @@ interface PaymentRow {
   plan: PlanId
   interval: Interval
   amount: string
-  status: 'approved' | 'completed'
+  status: 'approved' | 'completed' | 'cancelled'
 }
+
+type Payer = Pick<Account, 'userId' | 'workspaceId'>
 
 async function piUidOf(db: Db, userId: string): Promise<string> {
   const row = await db.get<{ pi_uid: string | null }>('SELECT pi_uid FROM users WHERE id = ?', userId)
@@ -71,11 +76,20 @@ async function checkPurchase(db: Db, workspaceId: string, payment: PiPayment): P
 }
 
 /** Step 1: check the payment against the price list and the person, record it, and approve it with Pi. */
-export async function approvePayment(db: Db, pi: PiApi, account: Account, paymentId: string): Promise<void> {
+export async function approvePayment(db: Db, pi: PiApi, account: Payer, paymentId: string): Promise<void> {
   const uid = await piUidOf(db, account.userId)
   const payment = await pi.payment(paymentId)
+  // Someone else's payment is refused and left alone: cancelling it would let anyone spoil it.
   if (payment.user_uid !== uid) fail(403, 'This payment belongs to someone else.')
-  const { plan, interval } = await checkPurchase(db, account.workspaceId, payment)
+  let checked: PiPaymentMetadata
+  try {
+    checked = await checkPurchase(db, account.workspaceId, payment)
+  } catch (error) {
+    // Their own payment, refused: cancel it with Pi so it does not block their next one.
+    if (!payment.status.developer_approved && !payment.status.cancelled && !payment.status.user_cancelled) await pi.cancel(paymentId).catch(() => {})
+    throw error
+  }
+  const { plan, interval } = checked
 
   await db.run(
     `INSERT INTO pi_payments (id, workspace_id, user_id, plan, interval, amount, status, created_at)
@@ -92,7 +106,7 @@ export async function approvePayment(db: Db, pi: PiApi, account: Account, paymen
  * interrupted payment is resumed later, so the plan is granted exactly once: by whichever call
  * moves the payment from approved to completed.
  */
-export async function completePayment(db: Db, pi: PiApi, account: Account, paymentId: string, txid?: string): Promise<void> {
+export async function completePayment(db: Db, pi: PiApi, account: Payer, paymentId: string, txid?: string): Promise<void> {
   const row = await db.get<PaymentRow>('SELECT * FROM pi_payments WHERE id = ? AND user_id = ?', paymentId, account.userId)
   if (!row) return fail(404, 'We have no record of this payment.')
   if (row.status === 'completed') return
@@ -100,6 +114,8 @@ export async function completePayment(db: Db, pi: PiApi, account: Account, payme
   let payment = await pi.payment(paymentId)
   const transaction = payment.transaction?.txid ?? fail(400, 'This payment has not been sent yet.')
   if (txid && txid !== transaction) fail(400, 'The transaction does not match this payment.')
+  // Pi checks the transaction on the blockchain against the payment; nothing is completed before.
+  if (!payment.transaction!.verified || !payment.status.transaction_verified) fail(409, 'Pi has not confirmed this transaction yet. Try again in a minute.')
   if (!payment.status.developer_completed) {
     try {
       payment = await pi.complete(paymentId, transaction)
@@ -119,13 +135,89 @@ export async function completePayment(db: Db, pi: PiApi, account: Account, payme
   })
 }
 
-/** A payment Pi reports as unfinished at sign-in: finish it if it was sent, otherwise leave it to lapse. */
-export async function resumePayment(db: Db, pi: PiApi, account: Account, paymentId: string): Promise<void> {
+export type Settled = 'completed' | 'cancelled' | 'already completed' | 'already cancelled'
+
+/** Finishes a payment that was sent; cancels one that never was. Shared by people and admins. */
+async function settle(db: Db, pi: PiApi, payer: Payer, payment: PiPayment): Promise<Settled> {
+  const id = payment.identifier
+  const row = await db.get<PaymentRow>('SELECT * FROM pi_payments WHERE id = ?', id)
+  if (row?.status === 'completed') return 'already completed'
+  if (payment.status.cancelled || payment.status.user_cancelled) {
+    await db.run("UPDATE pi_payments SET status = 'cancelled' WHERE id = ? AND status = 'approved'", id)
+    return 'already cancelled'
+  }
+  if (!payment.transaction) {
+    await pi.cancel(id)
+    await db.run("UPDATE pi_payments SET status = 'cancelled' WHERE id = ? AND status = 'approved'", id)
+    return 'cancelled'
+  }
+  if (!row) await approvePayment(db, pi, payer, id)
+  await completePayment(db, pi, payer, id)
+  return 'completed'
+}
+
+/** A payment the Pi SDK reports as unfinished when the person signs in or pays again. */
+export async function resumePayment(db: Db, pi: PiApi, account: Payer, paymentId: string): Promise<Settled> {
   const payment = await pi.payment(paymentId)
-  if (!payment.transaction || payment.status.cancelled || payment.status.user_cancelled) return
-  const known = await db.get('SELECT 1 FROM pi_payments WHERE id = ?', paymentId)
-  if (!known) await approvePayment(db, pi, account, paymentId)
-  await completePayment(db, pi, account, paymentId)
+  if (payment.user_uid !== (await piUidOf(db, account.userId))) fail(403, 'This payment belongs to someone else.')
+  return settle(db, pi, account, payment)
+}
+
+/**
+ * An admin settles a payment from the dashboard, by its Pi payment id: Pi's own record decides.
+ * Works for payments we never recorded too (the approval failed), credited to the payer's workspace.
+ */
+export async function settlePayment(db: Db, pi: PiApi, paymentId: string): Promise<{ outcome: Settled; userId: string }> {
+  const payment = await pi.payment(paymentId)
+  const row = await db.get<PaymentRow>('SELECT * FROM pi_payments WHERE id = ?', paymentId)
+  const user = await db.get<{ id: string }>('SELECT id FROM users WHERE pi_uid = ?', payment.user_uid)
+  if (!user) return fail(409, 'Nobody with this Pi account has signed in to AI Theatre.')
+  const workspaceId = row?.workspace_id ?? (await workspacesOf(db, user.id)).find((w) => w.role === 'owner')?.id
+  if (!workspaceId) return fail(409, 'The payer owns no workspace to credit.')
+  return { outcome: await settle(db, pi, { userId: user.id, workspaceId }, payment), userId: user.id }
+}
+
+export interface PiPaymentView {
+  id: string
+  userId: string
+  who: string
+  workspaceId: string
+  workspace: string
+  plan: PlanId
+  interval: Interval
+  amount: number
+  status: PaymentRow['status']
+  txid: string | null
+  createdAt: string
+  completedAt: string | null
+}
+
+/** Recent payments for the dashboard, newest first, with how many there are in each state. */
+export async function paymentsForAdmin(db: Db, status: PaymentRow['status'] | null, limit: number, offset: number) {
+  const where = status ? 'WHERE p.status = ?' : ''
+  const args = status ? [status] : []
+  const rows = await db.all<{ id: string; user_id: string; pi_username: string | null; email: string; workspace_id: string; name: string; plan: PlanId; interval: Interval; amount: string; status: PaymentRow['status']; txid: string | null; created_at: string; completed_at: string | null }>(
+    `SELECT p.*, u.pi_username, u.email, w.name FROM pi_payments p JOIN users u ON u.id = p.user_id JOIN workspaces w ON w.id = p.workspace_id
+     ${where} ORDER BY p.created_at DESC LIMIT ${limit} OFFSET ${offset}`,
+    ...args,
+  )
+  const counts = { approved: 0, completed: 0, cancelled: 0 }
+  for (const row of await db.all<{ status: PaymentRow['status']; n: number | string }>('SELECT status, COUNT(*) AS n FROM pi_payments GROUP BY status')) counts[row.status] = Number(row.n)
+  const payments: PiPaymentView[] = rows.map((r) => ({
+    id: r.id,
+    userId: r.user_id,
+    who: r.pi_username ? `@${r.pi_username}` : r.email,
+    workspaceId: r.workspace_id,
+    workspace: r.name,
+    plan: r.plan,
+    interval: r.interval,
+    amount: Number(r.amount),
+    status: r.status,
+    txid: r.txid,
+    createdAt: r.created_at,
+    completedAt: r.completed_at,
+  }))
+  return { total: status ? counts[status] : counts.approved + counts.completed + counts.cancelled, counts, payments }
 }
 
 /**

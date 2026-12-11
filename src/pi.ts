@@ -79,10 +79,11 @@ export async function signInWithPi(): Promise<void> {
     timeout,
   ])
   await api.piSignIn(accessToken)
-  if (unfinished?.transaction) {
+  // Finished if it was sent, cancelled if not: either way it no longer blocks a new payment.
+  if (unfinished) {
     const { identifier } = unfinished
     unfinished = null
-    await api.piResume(identifier).catch((error) => console.warn('Could not finish an earlier Pi payment:', error))
+    await api.piResume(identifier).catch((error) => console.warn('Could not settle an earlier Pi payment:', error))
   }
 }
 
@@ -90,9 +91,16 @@ export async function signInWithPi(): Promise<void> {
 export async function payWithPi(plan: 'creator' | 'pro', interval: Interval): Promise<BillingSummary | null> {
   const pi = await sdk()
   // Pi only asks for payments after authenticate in this page; signing in again is instant.
+  let earlier: PiPaymentDTO | null = null
   await pi.authenticate(['username', 'payments'], (payment) => {
-    if (payment.transaction) api.piResume(payment.identifier).catch(() => {})
+    earlier = payment
   })
+  // Pi allows one open payment per person: settle an earlier one before starting this.
+  if (earlier) {
+    const { outcome, billing } = await api.piResume((earlier as PiPaymentDTO).identifier)
+    // The earlier payment had been sent and is now complete: that was the purchase.
+    if (outcome === 'completed') return billing
+  }
   const amount = PLANS[plan].piPrice![interval]
   return new Promise((resolve, reject) => {
     pi.createPayment(

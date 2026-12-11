@@ -25,10 +25,10 @@ export function piRoutes({ db, billing, pi }: Deps) {
     return c.json(await billing.summary(c.var.account.workspaceId))
   })
 
-  // A payment the Pi SDK found unfinished when the person signed in.
+  // A payment the Pi SDK found unfinished: finished if it was sent, cancelled if not.
   app.post('/payments/resume', signedIn, async (c) => {
-    await resumePayment(db, pi, c.var.account, PaymentId.parse(await c.req.json()).paymentId)
-    return c.json(await billing.summary(c.var.account.workspaceId))
+    const outcome = await resumePayment(db, pi, c.var.account, PaymentId.parse(await c.req.json()).paymentId)
+    return c.json({ outcome, billing: await billing.summary(c.var.account.workspaceId) })
   })
 
   return app

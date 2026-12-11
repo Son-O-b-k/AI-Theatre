@@ -207,6 +207,32 @@ describe('admin API', () => {
     assert.equal(entry.action, 'review.publish')
   })
 
+  test('Pi payments are listed, and an admin settles one from what Pi says, recorded in the audit', async () => {
+    const ada = await piSignIn(db, { uid: 'uid-ada', username: 'ada' })
+    const payment = {
+      identifier: 'pay1', user_uid: 'uid-ada', amount: 15, memo: '', metadata: { plan: 'creator', interval: 'month' }, direction: 'user_to_app', network: 'Pi Testnet',
+      status: { developer_approved: true, transaction_verified: false, developer_completed: false, cancelled: false, user_cancelled: false },
+      transaction: null,
+    }
+    const cancelled: string[] = []
+    const pi = {
+      payment: async () => structuredClone(payment),
+      cancel: async (id: string) => (cancelled.push(id), { ...payment, status: { ...payment.status, cancelled: true } }),
+    }
+    await db.run("INSERT INTO pi_payments (id, workspace_id, user_id, plan, interval, amount, status, created_at) VALUES ('pay1', ?, ?, 'creator', 'month', '15', 'approved', '2026-01-01T00:00:00Z')", ada.workspaceId, ada.userId)
+    app = adminRoutes({ db, billing: new Billing(db, new DevBillingProvider()), providers: new Map(), pi } as never, CONFIG)
+
+    assert.equal((await (await call('GET', '/overview').send()).json()).openPiPayments, 1, 'approved long ago and never finished')
+    const listed = await (await call('GET', '/payments?status=approved').send()).json()
+    assert.deepEqual([listed.total, listed.payments[0].who, listed.payments[0].amount], [1, '@ada', 15])
+
+    assert.deepEqual(await (await call('POST', '/payments/pay1/settle').send()).json(), { outcome: 'cancelled' }, 'never sent, so cancelled')
+    assert.deepEqual(cancelled, ['pay1'])
+    assert.equal((await call('POST', '/payments/not%20an%20id/settle').send()).status, 400)
+    const [entry] = await (await call('GET', `/audit?target=${ada.userId}`).send()).json()
+    assert.deepEqual([entry.action, entry.details], ['payment.settle', { payment: 'pay1', outcome: 'cancelled' }])
+  })
+
   test('health reports jobs, exports and the system', async () => {
     const health = await (await call('GET', '/health').send()).json()
     assert.equal(health.database, db.dialect)

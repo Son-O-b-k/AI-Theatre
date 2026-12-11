@@ -32,6 +32,8 @@ export interface PiApi {
   payment(id: string): Promise<PiPayment>
   approve(id: string): Promise<PiPayment>
   complete(id: string, txid: string): Promise<PiPayment>
+  /** Gives up a payment that was never sent, so the person can start a new one. */
+  cancel(id: string): Promise<PiPayment>
 }
 
 export class PiApiError extends Error {
@@ -65,5 +67,6 @@ export function piApi(baseUrl = process.env.PI_API_BASE || 'https://api.minepi.c
     payment: (paymentId) => call<PiPayment>(`/payments/${id(paymentId)}`, key()),
     approve: (paymentId) => call<PiPayment>(`/payments/${id(paymentId)}/approve`, key(), {}),
     complete: (paymentId, txid) => call<PiPayment>(`/payments/${id(paymentId)}/complete`, key(), { txid }),
+    cancel: (paymentId) => call<PiPayment>(`/payments/${id(paymentId)}/cancel`, key(), {}),
   }
 }

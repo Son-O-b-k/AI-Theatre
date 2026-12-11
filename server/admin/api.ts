@@ -21,6 +21,7 @@ import { subscriptionFor } from '../billing/repo'
 import { now, type Db } from '../db'
 import { templates } from '../email/templates'
 import { describeProvider } from '../providers'
+import { paymentsForAdmin, settlePayment } from '../pi/payments'
 import { moderateReview, REVIEW_STATUSES, reviewsForAdmin } from '../reviews'
 import type { Deps } from '../routes/context'
 import * as store from '../store'
@@ -152,7 +153,7 @@ const PlanChange = z.object({
 })
 
 export function adminRoutes(deps: Deps, config: AdminApiConfig | null) {
-  const { db, billing, providers, mailer } = deps
+  const { db, billing, providers, mailer, pi } = deps
   const app = new Hono<AdminEnv>()
   if (!config) {
     app.all('*', (c) => c.json({ error: 'Not found' }, 404))
@@ -200,6 +201,8 @@ export function adminRoutes(deps: Deps, config: AdminApiConfig | null) {
       workspaces: await count('SELECT COUNT(*) AS n FROM workspaces'),
       paidWorkspaces: plans,
       pendingReviews: await count("SELECT COUNT(*) AS n FROM reviews WHERE status = 'pending'"),
+      // Approved but not finished after 10 minutes: the person probably closed the app half-way.
+      openPiPayments: await count(`SELECT COUNT(*) AS n FROM pi_payments WHERE status = 'approved' AND created_at < '${new Date(Date.now() - 10 * 60_000).toISOString()}'`),
       jobsLast24h: Object.fromEntries(jobs.map((j) => [j.status, Number(j.n)])),
       plans: Object.values(PLANS).map((p) => ({ id: p.id, name: p.name })),
     })
@@ -287,6 +290,29 @@ export function adminRoutes(deps: Deps, config: AdminApiConfig | null) {
     const limit = z.coerce.number().int().min(1).max(100).catch(50).parse(c.req.query('limit'))
     const offset = z.coerce.number().int().min(0).catch(0).parse(c.req.query('offset'))
     return c.json(await reviewsForAdmin(db, status, limit, offset))
+  })
+
+  // ── Pi payments ─────────────────────────────────────────────────────────
+
+  const PaymentId = z.string().regex(/^[A-Za-z0-9_-]{1,100}$/, 'That is not a Pi payment id.')
+
+  app.get('/payments', async (c) => {
+    const status = z.enum(['approved', 'completed', 'cancelled']).nullable().catch(null).parse(c.req.query('status') ?? null)
+    const limit = z.coerce.number().int().min(1).max(100).catch(50).parse(c.req.query('limit'))
+    const offset = z.coerce.number().int().min(0).catch(0).parse(c.req.query('offset'))
+    return c.json(await paymentsForAdmin(db, status, limit, offset))
+  })
+
+  // Pi's own record decides: a payment that was sent is completed and its plan granted; one that
+  // never was is cancelled. Works for a payment id we never recorded too (pasted from a support message).
+  app.post('/payments/:id/settle', async (c) => {
+    const id = PaymentId.parse(c.req.param('id'))
+    const { outcome, userId } = await settlePayment(db, pi, id).catch((error) => {
+      if (error instanceof HTTPException) throw error
+      throw new HTTPException(502, { message: `Pi did not settle it: ${error instanceof Error ? error.message : String(error)}` })
+    })
+    await audit(db, c, 'payment.settle', userId, { payment: id, outcome })
+    return c.json({ outcome })
   })
 
   for (const [path, status] of [['publish', 'published'], ['hide', 'hidden']] as const) {
