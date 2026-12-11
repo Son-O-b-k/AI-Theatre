@@ -75,6 +75,18 @@ function load(): Promise<KokoroTTS> {
   return model
 }
 
+/**
+ * Loads the voice model now rather than on the first narration (downloaded once into DATA_DIR, then
+ * about 700 MB of memory), so nobody waits for it. The server starts this unless PRELOAD_VOICES=false.
+ */
+export function preloadVoices(): void {
+  const started = Date.now()
+  load().then(
+    () => console.log(`Voices ready (${((Date.now() - started) / 1000).toFixed(1)} s)`),
+    (error) => console.error('Voices could not be loaded yet; the first narration will try again:', error),
+  )
+}
+
 export const clipFile = (name: string) => {
   if (!/^[0-9a-f]{16}\.wav$/.test(name)) throw new HTTPException(400, { message: `Invalid clip: ${name}` })
   return join(clipsDir(), name)

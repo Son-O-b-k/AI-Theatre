@@ -46,7 +46,7 @@ export function ExportCard({ job, onDismiss }: { job: ExportStatus; onDismiss():
         <div className="min-w-0 flex-1 text-[13px] leading-relaxed">
           {job.status === 'running' ? (
             <p>
-              Exporting {name}… {Math.round(job.progress * 100)}%
+              {job.waiting !== undefined ? `Waiting for ${job.waiting === 0 ? 'another video' : `${job.waiting + 1} other videos`} to finish…` : `Exporting ${name}… ${Math.round(job.progress * 100)}%`}
             </p>
           ) : job.status === 'done' ? (
             <p>
