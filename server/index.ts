@@ -32,6 +32,7 @@ import { shareRoutes } from './routes/shares'
 import { sourceRoutes } from './routes/sources'
 import { imageRoutes } from './routes/images'
 import { teamRoutes } from './routes/team'
+import { preloadVoices } from './speech'
 
 // Settings (database, payment and AI keys) can live in .env; see .env.example.
 if (existsSync('.env')) process.loadEnvFile('.env')
@@ -98,6 +99,8 @@ app.onError((error, c) => {
 
 // Hono's faster global Response breaks the voice model's downloads (server/speech.ts), so keep Node's own.
 const server = serve({ fetch: app.fetch, port: PORT, overrideGlobalObjects: false }, () => console.log(`API listening on http://localhost:${PORT}`))
+// In production the voice model loads straight away, so the first narration does not wait for it.
+if (process.env.NODE_ENV === 'production' && process.env.PRELOAD_VOICES !== 'false') preloadVoices()
 
 // Said plainly: an uncaught error here would be printed with a megabyte of the voice library's
 // source (phonemizer installs a global error handler), burying the message.

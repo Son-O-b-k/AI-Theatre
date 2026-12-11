@@ -256,6 +256,8 @@ export interface ExportStatus {
   status: 'running' | 'done' | 'failed'
   /** 0..1 while running. */
   progress: number
+  /** While running: how many exports are ahead of this one in the server's queue (absent once it is being made). */
+  waiting?: number
   error?: string
   projectId: string
   /** The lesson's name, for "Your video of … is ready". */

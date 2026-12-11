@@ -72,7 +72,8 @@ export function ExportDialog({ projectId, kind, allowed, onSeePlans, onClose }: 
       ) : job?.status === 'running' ? (
         <div className="mt-4">
           <div className="flex items-center gap-2 text-sm text-dim">
-            <Loader2 className="size-3.5 animate-spin" /> Exporting… {Math.round(job.progress * 100)}%
+            <Loader2 className="size-3.5 animate-spin" />{' '}
+            {job.waiting !== undefined ? `Waiting for ${job.waiting === 0 ? 'another video' : `${job.waiting + 1} other videos`} to finish…` : `Exporting… ${Math.round(job.progress * 100)}%`}
           </div>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ink/10">
             <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${job.progress * 100}%` }} />

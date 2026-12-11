@@ -1,5 +1,7 @@
 // Exports run in the background, one at a time per workspace: an MP4 video (Creator and up) or a
 // SCORM package for learning systems (Teams). The app polls their progress and downloads the file.
+// Making a video is heavy (frames drawn, then ffmpeg), so the whole server makes at most
+// EXPORT_CONCURRENCY at once (2 unless set); the rest wait their turn, in order.
 
 import { mkdir, rm, stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -25,8 +27,42 @@ const KEEP = 2
 
 const exportsDir = (workspaceId: string) => join(resolve(process.env.DATA_DIR || 'data'), 'workspaces', workspaceId, 'exports')
 
+/** How many exports the server makes at once. */
+export const exportConcurrency = (env = process.env) => Math.max(1, Number.parseInt(env.EXPORT_CONCURRENCY ?? '', 10) || 2)
+
+/** At most `limit` at once; the rest wait in order, hearing how many are ahead of them. */
+export class Slots {
+  private readonly queue: { go: () => void; ahead: (n: number | undefined) => void }[] = []
+  private busy = 0
+
+  constructor(private readonly limit: number) {}
+
+  /** Waits for a free slot; `ahead` hears how many are in line before this one, and undefined once it starts. Returns the release. */
+  async acquire(ahead: (n: number | undefined) => void = () => {}): Promise<() => void> {
+    if (this.busy < this.limit) this.busy++
+    else {
+      await new Promise<void>((go) => {
+        this.queue.push({ go, ahead })
+        ahead(this.queue.length - 1)
+      })
+      ahead(undefined)
+    }
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      const next = this.queue.shift()
+      if (!next) return void this.busy--
+      // The slot passes straight to the next in line; the others move up one.
+      this.queue.forEach((waiting, i) => waiting.ahead(i))
+      next.go()
+    }
+  }
+}
+
 export class Exports {
   private readonly running = new Map<string, ExportStatus & { workspaceId: string }>()
+  private readonly slots = new Slots(exportConcurrency())
 
   constructor(
     private readonly db: Db,
@@ -61,6 +97,14 @@ export class Exports {
     this.running.set(id, status)
 
     const work = async () => {
+      const release = await this.slots.acquire((ahead) => (status.waiting = ahead))
+      try {
+        await make()
+      } finally {
+        release()
+      }
+    }
+    const make = async () => {
       const brand = await effectiveBrand(this.db, this.billing, workspaceId)
       const assetPath = (url: string) => store.assetFile(workspaceId, projectId, url.split('/').pop()!)
       const onProgress = (share: number) => (status.progress = share)
@@ -159,7 +203,7 @@ export class Exports {
     }
   }
 
-  private public({ id, kind, status, progress, error, projectId, projectName, createdAt }: ExportStatus): ExportStatus {
-    return { id, kind, status, progress, error, projectId, projectName, createdAt }
+  private public({ id, kind, status, progress, waiting, error, projectId, projectName, createdAt }: ExportStatus): ExportStatus {
+    return { id, kind, status, progress, ...(status === 'running' && waiting !== undefined && { waiting }), error, projectId, projectName, createdAt }
   }
 }

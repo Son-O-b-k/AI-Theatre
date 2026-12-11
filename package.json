@@ -16,8 +16,8 @@
     "landing:demos": "npm run check:content && tsx scripts/landing-demos.ts",
     "admin": "tsx server/admin/cli.ts",
     "pretest": "npm run check:content",
-    "test": "tsx --test scripts/content.test.ts src/scene/scene.test.ts src/stage/stage.test.ts server/billing/billing.test.ts server/accounts.test.ts server/lessons/jobs.test.ts server/features.test.ts server/sources.test.ts server/images.test.ts server/icons.test.ts server/admin/admin.test.ts server/account-deletion.test.ts server/legal.test.ts",
-    "test:postgres": "npm run check:content && tsx --test --test-concurrency=1 scripts/content.test.ts src/scene/scene.test.ts src/stage/stage.test.ts server/billing/billing.test.ts server/accounts.test.ts server/lessons/jobs.test.ts server/features.test.ts server/sources.test.ts server/images.test.ts server/icons.test.ts server/admin/admin.test.ts server/account-deletion.test.ts server/legal.test.ts"
+    "test": "tsx --test scripts/content.test.ts src/scene/scene.test.ts src/stage/stage.test.ts server/billing/billing.test.ts server/accounts.test.ts server/lessons/jobs.test.ts server/features.test.ts server/sources.test.ts server/images.test.ts server/icons.test.ts server/admin/admin.test.ts server/account-deletion.test.ts server/legal.test.ts server/exports/slots.test.ts",
+    "test:postgres": "npm run check:content && tsx --test --test-concurrency=1 scripts/content.test.ts src/scene/scene.test.ts src/stage/stage.test.ts server/billing/billing.test.ts server/accounts.test.ts server/lessons/jobs.test.ts server/features.test.ts server/sources.test.ts server/images.test.ts server/icons.test.ts server/admin/admin.test.ts server/account-deletion.test.ts server/legal.test.ts server/exports/slots.test.ts"
   },
   "dependencies": {
     "@ffmpeg-installer/ffmpeg": "1.1.0",
