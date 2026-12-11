@@ -54,6 +54,11 @@ sweepClipsDaily(db)
 const app = new Hono()
 // For load balancers and the container's health check: the server is up and answering.
 app.get('/healthz', (c) => c.text('ok'))
+// Pi Developer Portal domain check: the key it shows, served as a plain text file.
+app.get('/validation-key.txt', (c) => {
+  const key = process.env.PI_VALIDATION_KEY?.trim()
+  return key ? c.text(key) : c.text('Not found', 404)
+})
 app.route('/api/auth', authRoutes(deps))
 app.route('/api/pi', piRoutes(deps))
 app.route('/api/account', accountRoutes(deps))
