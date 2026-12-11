@@ -19,10 +19,9 @@ async function start() {
   } else if ((shared = location.pathname.match(/^\/(s|embed)\/([\w-]+)$/))) {
     const { SharePage } = await import('./viewer/SharePage')
     render(<SharePage id={shared[2]} embed={shared[1] === 'embed'} />)
-  } else if (location.pathname === '/privacy') {
-    const { Privacy } = await import('./landing/Privacy')
-    document.title = 'Privacy policy · AI Theatre'
-    render(<Privacy />)
+  } else if (location.pathname === '/privacy' || location.pathname === '/terms') {
+    const { Legal } = await import('./landing/Legal')
+    render(<Legal kind={location.pathname === '/privacy' ? 'privacy' : 'terms'} />)
   } else {
     const { Landing } = await import('./landing/Landing')
     render(<Landing />)

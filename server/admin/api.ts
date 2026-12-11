@@ -22,6 +22,7 @@ import { now, type Db } from '../db'
 import { templates } from '../email/templates'
 import { describeProvider } from '../providers'
 import { paymentsForAdmin, settlePayment } from '../pi/payments'
+import { deleteLegalDocument, Lang, LEGAL_KINDS, legalDocument, LegalInput, legalOverview, LegalSettingsInput, saveLegalDocument, saveLegalSettings } from '../legal'
 import { moderateReview, REVIEW_STATUSES, reviewsForAdmin } from '../reviews'
 import type { Deps } from '../routes/context'
 import * as store from '../store'
@@ -313,6 +314,36 @@ export function adminRoutes(deps: Deps, config: AdminApiConfig | null) {
     })
     await audit(db, c, 'payment.settle', userId, { payment: id, outcome })
     return c.json({ outcome })
+  })
+
+  // ── Privacy policy and terms ────────────────────────────────────────────
+
+  const Kind = z.enum(LEGAL_KINDS)
+
+  app.get('/legal', async (c) => c.json(await legalOverview(db)))
+
+  app.put('/legal/settings', async (c) => {
+    const settings = LegalSettingsInput.parse(await c.req.json())
+    await saveLegalSettings(db, settings)
+    await audit(db, c, 'legal.settings', null, settings)
+    return c.json(settings)
+  })
+
+  // As saved, with {{operator}} and {{contact}} left in; a language not saved yet starts from English.
+  app.get('/legal/:kind/:lang', async (c) => c.json(await legalDocument(db, Kind.parse(c.req.param('kind')), Lang.parse(c.req.param('lang')), true)))
+
+  app.put('/legal/:kind/:lang', async (c) => {
+    const [kind, lang] = [Kind.parse(c.req.param('kind')), Lang.parse(c.req.param('lang'))]
+    const saved = await saveLegalDocument(db, kind, lang, LegalInput.parse(await c.req.json()), c.var.actor)
+    await audit(db, c, 'legal.save', null, { kind, lang, title: saved.title })
+    return c.json(saved)
+  })
+
+  app.delete('/legal/:kind/:lang', async (c) => {
+    const [kind, lang] = [Kind.parse(c.req.param('kind')), Lang.parse(c.req.param('lang'))]
+    if (!(await deleteLegalDocument(db, kind, lang))) throw new HTTPException(409, { message: 'There is nothing saved in that language.' })
+    await audit(db, c, 'legal.delete', null, { kind, lang })
+    return c.body(null, 204)
   })
 
   for (const [path, status] of [['publish', 'published'], ['hide', 'hidden']] as const) {

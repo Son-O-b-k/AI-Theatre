@@ -331,3 +331,28 @@ export type DeletionPreview = ({ confirmWith: 'password' } | { confirmWith: 'tex
   | { allowed: true; workspaces: { id: string; name: string }[]; leaves: { id: string; name: string }[] }
   | { allowed: false; reason: string }
 )
+
+/** The privacy policy and terms of service, at /privacy and /terms. */
+export type LegalKind = 'privacy' | 'terms'
+
+/** `GET /api/legal/:kind?lang=`: the document in the language asked for, or English. */
+export interface LegalDocument {
+  kind: LegalKind
+  /** The language shown, which may differ from the one asked for. */
+  lang: string
+  title: string
+  /** A small, safe subset of Markdown: ## headings, paragraphs, "- " lists, **bold** and [links](https://…). */
+  body: string
+  /** When an admin last saved it; null for the text shipped with the app. */
+  updatedAt: string | null
+  updatedBy: string | null
+  saved: boolean
+  /** Every language it can be read in. */
+  languages: string[]
+}
+
+/** What the documents name in every language. */
+export interface LegalSettings {
+  operator: string
+  contact: string
+}
