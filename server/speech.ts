@@ -13,6 +13,11 @@ import { HTTPException } from 'hono/http-exception'
 import { KokoroTTS } from 'kokoro-js'
 import type { SpeechClip, VoiceInfo } from '../shared/protocol'
 
+// kokoro-js's phonemizer (Emscripten) adds process handlers that re-throw every uncaught error from
+// inside its one-line, 1.6 MB file, so Node prints that whole line before the real error and a
+// failed start fills the logs. Without them Node prints the error and exits as it would anyway.
+for (const event of ['uncaughtException', 'unhandledRejection'] as const) process.removeAllListeners(event)
+
 // Read when used: this module loads before the server reads .env.
 const clipsDir = () => join(resolve(process.env.DATA_DIR || 'data'), 'speech')
 
