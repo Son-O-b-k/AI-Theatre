@@ -5,6 +5,7 @@ import { MAX_LESSON_IMAGES, MAX_SOURCE_CHARS, type LessonImage, type SourceText 
 import { FORMAT_LABELS, FORMATS, LEVEL_LABELS, LEVELS, type Format, type Level } from '../scene/schema'
 import { api } from '../api'
 import type { Mode } from '../hooks/useGenerator'
+import { useMediaQuery } from '../hooks/useLayout'
 import { PictureChips, PictureDialog } from './PicturePicker'
 import { Button } from './ui/Button'
 import { cx } from './ui/cx'
@@ -17,6 +18,10 @@ export interface ModeOption {
 
 const ICONS: Record<Mode, LucideIcon> = { teach: GraduationCap, scene: Film, refine: PenLine }
 const FORMAT_ICONS: Record<Format, LucideIcon> = { landscape: RectangleHorizontal, portrait: RectangleVertical, square: Square }
+/** On a phone the three settings share one row, so the shapes go by their ratio alone. */
+const FORMAT_SHORT: Record<Format, string> = { landscape: '16:9', portrait: '9:16', square: '1:1' }
+/** A phone's width (Tailwind's `max-sm`). */
+const PHONE = '(max-width: 639px)'
 
 /** Documents a lesson can be taught from; the server reads their text (server/sources.ts). */
 const SOURCE_TYPES = '.pdf,.docx,.txt,.md,.markdown,.csv'
@@ -80,6 +85,7 @@ export function PromptBox({
   onStop,
 }: Props) {
   const textarea = useRef<HTMLTextAreaElement>(null)
+  const phone = useMediaQuery(PHONE)
   const current = modes.find((m) => m.mode === mode) ?? modes[0]
   const fileInput = useRef<HTMLInputElement>(null)
   const [source, setSource] = useState<SourceText | null>(null)
@@ -190,90 +196,93 @@ export function PromptBox({
                 disabled={busy}
               >
                 <Icon className="size-3.5" />
-                {/* Small screens show only the active mode's name. */}
-                <span className={cx(option !== current.mode && 'max-sm:hidden')}>{label}</span>
+                {/* In a lesson's bar a phone names only the active mode, so the bar stays one row above the lesson. */}
+                <span className={cx(size === 'bar' && option !== current.mode && 'max-sm:hidden')}>{label}</span>
               </Button>
             )
           })}
 
-          {language && current.mode === 'teach' && (
-            <label
-              className="flex h-8 items-center gap-1.5 rounded-lg border border-line px-2 text-[13px] text-dim transition focus-within:border-accent/60 hover:border-line-strong hover:text-ink"
-              title={
-                !language.available
-                  ? 'Lessons in other languages are not available yet'
-                  : language.locked
-                    ? 'Other languages are part of the Pro plan'
-                    : 'The language the lesson is written and narrated in'
-              }
-            >
-              <Globe className="size-3.5 shrink-0" />
-              <select
-                value={language.value}
-                onChange={(e) => language.onChange(e.target.value)}
-                disabled={busy}
-                aria-label="Lesson language"
-                className="max-w-32 cursor-pointer bg-transparent outline-none"
+          {/* On a phone the settings share a row of their own; from sm up they sit in the toolbar's flow. */}
+          <div className="flex w-full min-w-0 gap-1.5 empty:hidden sm:contents">
+            {language && current.mode === 'teach' && (
+              <label
+                className="flex h-8 min-w-0 items-center gap-1.5 rounded-lg border border-line px-2 text-[13px] text-dim transition focus-within:border-accent/60 hover:border-line-strong hover:text-ink max-sm:flex-1"
+                title={
+                  !language.available
+                    ? 'Lessons in other languages are not available yet'
+                    : language.locked
+                      ? 'Other languages are part of the Pro plan'
+                      : 'The language the lesson is written and narrated in'
+                }
               >
-                {LANGUAGES.map((name) => {
-                  const why = name === DEFAULT_LANGUAGE ? '' : !language.available ? ' (not available yet)' : language.locked ? ' (Pro)' : ''
-                  return (
-                    <option key={name} value={name} disabled={why !== ''}>
-                      {name}
-                      {why}
+                <Globe className="size-3.5 shrink-0 max-sm:hidden" />
+                <select
+                  value={language.value}
+                  onChange={(e) => language.onChange(e.target.value)}
+                  disabled={busy}
+                  aria-label="Lesson language"
+                  className="max-w-32 min-w-0 cursor-pointer truncate bg-transparent outline-none max-sm:w-full max-sm:max-w-none"
+                >
+                  {LANGUAGES.map((name) => {
+                    const why = name === DEFAULT_LANGUAGE ? '' : !language.available ? ' (not available yet)' : language.locked ? ' (Pro)' : ''
+                    return (
+                      <option key={name} value={name} disabled={why !== ''}>
+                        {name}
+                        {why}
+                      </option>
+                    )
+                  })}
+                </select>
+              </label>
+            )}
+
+            {format && current.mode === 'teach' && (
+              <label
+                className="flex h-8 min-w-0 items-center gap-1.5 rounded-lg border border-line px-2 text-[13px] text-dim transition focus-within:border-accent/60 hover:border-line-strong hover:text-ink max-sm:flex-none"
+                title="The shape of the lesson's video: landscape, vertical for Shorts, Reels and TikTok, or square"
+              >
+                {(() => {
+                  const Icon = FORMAT_ICONS[format.value]
+                  return <Icon className="size-3.5 shrink-0" />
+                })()}
+                <select
+                  value={format.value}
+                  onChange={(e) => format.onChange(e.target.value as Format)}
+                  disabled={busy}
+                  aria-label="Video shape"
+                  className="min-w-0 cursor-pointer truncate bg-transparent outline-none max-sm:w-full"
+                >
+                  {FORMATS.map((option) => (
+                    <option key={option} value={option}>
+                      {phone ? FORMAT_SHORT[option] : FORMAT_LABELS[option]}
                     </option>
-                  )
-                })}
-              </select>
-            </label>
-          )}
+                  ))}
+                </select>
+              </label>
+            )}
 
-          {format && current.mode === 'teach' && (
-            <label
-              className="flex h-8 items-center gap-1.5 rounded-lg border border-line px-2 text-[13px] text-dim transition focus-within:border-accent/60 hover:border-line-strong hover:text-ink"
-              title="The shape of the lesson's video: landscape, vertical for Shorts, Reels and TikTok, or square"
-            >
-              {(() => {
-                const Icon = FORMAT_ICONS[format.value]
-                return <Icon className="size-3.5 shrink-0" />
-              })()}
-              <select
-                value={format.value}
-                onChange={(e) => format.onChange(e.target.value as Format)}
-                disabled={busy}
-                aria-label="Video shape"
-                className="cursor-pointer bg-transparent outline-none"
+            {level && level.modes.includes(current.mode) && (
+              <label
+                className="flex h-8 min-w-0 items-center gap-1.5 rounded-lg border border-line px-2 text-[13px] text-dim transition focus-within:border-accent/60 hover:border-line-strong hover:text-ink max-sm:flex-[1.3]"
+                title="Who the lesson is for: someone new gets every word explained and a slower voice"
               >
-                {FORMATS.map((option) => (
-                  <option key={option} value={option}>
-                    {FORMAT_LABELS[option]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-
-          {level && level.modes.includes(current.mode) && (
-            <label
-              className="flex h-8 items-center gap-1.5 rounded-lg border border-line px-2 text-[13px] text-dim transition focus-within:border-accent/60 hover:border-line-strong hover:text-ink"
-              title="Who the lesson is for: someone new gets every word explained and a slower voice"
-            >
-              <GraduationCap className="size-3.5 shrink-0" />
-              <select
-                value={level.value}
-                onChange={(e) => level.onChange(e.target.value as Level)}
-                disabled={busy}
-                aria-label="Who it is for"
-                className="cursor-pointer bg-transparent outline-none"
-              >
-                {LEVELS.map((option) => (
-                  <option key={option} value={option}>
-                    {LEVEL_LABELS[option]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+                <GraduationCap className="size-3.5 shrink-0 max-sm:hidden" />
+                <select
+                  value={level.value}
+                  onChange={(e) => level.onChange(e.target.value as Level)}
+                  disabled={busy}
+                  aria-label="Who it is for"
+                  className="min-w-0 cursor-pointer truncate bg-transparent outline-none max-sm:w-full"
+                >
+                  {LEVELS.map((option) => (
+                    <option key={option} value={option}>
+                      {LEVEL_LABELS[option]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
 
           {sourceAllowed && (
             <>
@@ -285,7 +294,7 @@ export function PromptBox({
                 title="Teach from a document: PDF, Word or text. You can also paste long text into the box."
               >
                 {reading ? <Loader2 className="size-3.5 animate-spin" /> : <Paperclip className="size-3.5" />}
-                <span className="max-sm:hidden">{reading ? 'Reading…' : attached ? 'Replace source' : 'Source'}</span>
+                {reading ? 'Reading…' : attached ? 'Replace source' : 'Source'}
               </Button>
               <input
                 ref={fileInput}
@@ -309,7 +318,7 @@ export function PromptBox({
             title="Your own pictures, or free ones: the lesson shows them, points at their parts and zooms in"
           >
             <ImagePlus className="size-3.5" />
-            <span className="max-sm:hidden">Pictures</span>
+            Pictures
           </Button>
 
           <div className="ml-auto flex min-w-0 items-center gap-1.5">

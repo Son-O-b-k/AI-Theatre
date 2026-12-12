@@ -15,7 +15,7 @@ export type Placement = 'inline' | 'drawer' | 'below' | 'hidden'
 /** Which editor is open: the chapter editor, or Theatre Studio for fine-tuning motion. */
 export type Editing = 'chapter' | 'motion' | null
 
-function useMediaQuery(query: string): boolean {
+export function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(
     (onChange) => {
       const list = window.matchMedia(query)

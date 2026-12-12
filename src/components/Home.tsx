@@ -1,5 +1,5 @@
 import { ArrowRight, BookOpen } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { ProjectSummary } from '../../shared/protocol'
 import type { Mode } from '../hooks/useGenerator'
 import type { Level } from '../scene/schema'
@@ -21,6 +21,8 @@ const SUGGESTIONS = [
 ]
 
 interface Props {
+  /** Shown in a bar that stays at the top while the page scrolls (the library button). */
+  toolbar?: ReactNode
   recent: ProjectSummary[]
   busy: boolean
   status: string
@@ -33,17 +35,22 @@ interface Props {
   onOpen(id: string): void
 }
 
-export function Home({ recent, busy, status, warnings, language, format, level, onRun, onStop, onOpen }: Props) {
+export function Home({ toolbar, recent, busy, status, warnings, language, format, level, onRun, onStop, onOpen }: Props) {
   // The landing page hands over a question as ?q=.
   const [prompt, setPrompt] = useState(() => new URLSearchParams(location.search).get('q') ?? '')
   const [mode, setMode] = useState<Mode>('teach')
 
   return (
-    <div className="relative h-full overflow-y-auto">
-      <div className="relative mx-auto flex min-h-full max-w-2xl flex-col justify-center px-6 py-16">
-        <p className="mb-4 text-xs font-semibold tracking-[0.14em] text-accent uppercase">New lesson</p>
-        <h1 className="font-serif text-[42px] leading-[1.1] font-medium tracking-tight text-balance">What do you want to understand?</h1>
-        <p className="mt-4 mb-8 text-[15px] leading-relaxed text-dim">
+    <div className="relative flex h-full flex-col overflow-y-auto">
+      {/* In the page's flow, so the heading never slides under it. */}
+      {toolbar && <div className="sticky top-0 z-10 bg-canvas/90 px-3 py-2 backdrop-blur sm:px-4">{toolbar}</div>}
+      {/* On a phone the question box starts near the top, not below a screen of heading. */}
+      <div className="relative mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pt-2 pb-10 sm:justify-center sm:px-6 sm:py-16">
+        <p className="mb-3 text-xs font-semibold tracking-[0.14em] text-accent uppercase sm:mb-4">New lesson</p>
+        <h1 className="font-serif text-[30px] leading-[1.1] font-medium tracking-tight text-balance sm:text-[42px]">
+          What do you want to understand?
+        </h1>
+        <p className="mt-3 mb-5 text-[14px] leading-relaxed text-dim sm:mt-4 sm:mb-8 sm:text-[15px]">
           Ask a question and you get a short lesson, drawn on a board and explained out loud, chapter by chapter. The first chapter
           starts drawing while the rest are written.
         </p>
