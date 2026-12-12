@@ -15,7 +15,9 @@
 # (DB_NETWORK, default db) and connects with DATABASE_URL, e.g. through PgBouncer:
 #   DATABASE_URL=postgres://postgres:<password>@pgbouncer:5432/app
 
-name: ai-theatre
+# INSTANCE names this copy of the app (its containers, volumes, image and Traefik router), so
+# several can run on one machine, e.g. ai-theatre-mainnet and ai-theatre-testnet.
+name: ${INSTANCE:-ai-theatre}
 
 x-app-env: &app-env
   # ── Required ──
@@ -64,7 +66,7 @@ x-app-env: &app-env
 services:
   app:
     build: .
-    image: ai-theatre:latest
+    image: ${INSTANCE:-ai-theatre}:latest
     restart: unless-stopped
     environment: *app-env
     ports:
@@ -78,10 +80,10 @@ services:
       - traefik.enable=true
       - traefik.docker.network=${TRAEFIK_NETWORK:-traefik}
       # A second address (APP_DOMAIN_2) is optional; unset, the rule names APP_DOMAIN twice.
-      - traefik.http.routers.ai-theatre.rule=Host(`${APP_DOMAIN:-localhost}`) || Host(`${APP_DOMAIN_2:-${APP_DOMAIN:-localhost}}`)
-      - traefik.http.routers.ai-theatre.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
-      - traefik.http.routers.ai-theatre.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
-      - traefik.http.services.ai-theatre.loadbalancer.server.port=8787
+      - traefik.http.routers.${INSTANCE:-ai-theatre}.rule=Host(`${APP_DOMAIN:-localhost}`) || Host(`${APP_DOMAIN_2:-${APP_DOMAIN:-localhost}}`)
+      - traefik.http.routers.${INSTANCE:-ai-theatre}.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.${INSTANCE:-ai-theatre}.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      - traefik.http.services.${INSTANCE:-ai-theatre}.loadbalancer.server.port=8787
 
 networks:
   db:
