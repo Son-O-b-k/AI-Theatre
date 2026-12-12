@@ -1,0 +1,56 @@
+# Deploys this repository to a server over SSH: the first time it clones the branch into
+# DEPLOY_PATH, after that it pulls; then `docker compose up -d --build` there.
+#
+# Secrets: GH_APP_ID, GH_APP_PRIVATE_KEY (a GitHub App with Contents: read on this repository),
+# DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS (ssh-keyscan -t ed25519 <host>),
+# DEPLOY_PATH (the folder on the server). The server needs git and Docker, and the project's
+# .env in DEPLOY_PATH (git leaves it alone).
+
+name: Deploy
+
+on:
+  push:
+    branches: [pi]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+
+      - name: Deploy
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+          DIR: ${{ secrets.DEPLOY_PATH }}
+          URL: https://x-access-token:${{ steps.app-token.outputs.token }}@github.com/${{ github.repository }}.git
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh "$TARGET" "DIR='$DIR' URL='$URL' BRANCH='$BRANCH' bash -s" <<'EOF'
+          set -euo pipefail
+          if [ -d "$DIR/.git" ]; then
+            cd "$DIR"
+            # The token is used for this fetch only, never saved in the clone.
+            git fetch --quiet "$URL" "$BRANCH"
+            git reset --hard FETCH_HEAD    # leaves untracked files (.env, config/) alone
+          else
+            git clone --quiet --branch "$BRANCH" "$URL" "$DIR"
+            cd "$DIR"
+            git remote set-url origin "https://github.com/${URL#*@github.com/}"
+          fi
+          docker compose up -d --build --remove-orphans --wait
+          docker image prune -f
+          EOF

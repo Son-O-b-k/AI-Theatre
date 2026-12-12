@@ -1,12 +1,15 @@
-# AI Theatre with Postgres, and optionally the admin dashboard.
+# AI Theatre with Postgres, served through a Traefik that runs on its own on the same machine.
 #
 #   cp .env.example .env              # fill in at least the required values below
-#   docker compose up -d --build      # the app on http://localhost:8787
-#   docker compose --profile admin up -d --build   # also the dashboard (needs ../ai-theatre-admin)
+#   docker compose up -d --build      # the app on http://localhost:8787 (this machine only)
 #
 # Settings come from .env next to this file (or the shell). Required ones stop `docker compose up`
 # with a message when missing: ${NAME:?message}. Optional ones fall back: ${NAME:-default}.
-# Put it behind a reverse proxy with https (Caddy, nginx, a load balancer) in production.
+#
+# Traefik is not part of this file. The app joins Traefik's Docker network (TRAEFIK_NETWORK, which
+# must exist: docker network create traefik) and tells it, through labels, to serve APP_DOMAIN on
+# TRAEFIK_ENTRYPOINT with certificates from TRAEFIK_CERTRESOLVER. Use the names your Traefik uses.
+# Behind Traefik the app sees Traefik's address, not the caller's: leave ADMIN_API_ALLOWED_IPS empty.
 
 name: ai-theatre
 
@@ -80,37 +83,25 @@ services:
         condition: service_healthy
     environment: *app-env
     ports:
-      - "${APP_PORT:-8787}:8787"
+      # Only this machine; everyone else comes in through Traefik.
+      - "127.0.0.1:${APP_PORT:-8787}:8787"
     volumes:
       - data:/data
       - ${CONFIG_DIR:-./config}:/config:ro
+    networks: [default, traefik]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK:-traefik}
+      - traefik.http.routers.ai-theatre.rule=Host(`${APP_DOMAIN:-localhost}`)
+      - traefik.http.routers.ai-theatre.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.ai-theatre.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      - traefik.http.services.ai-theatre.loadbalancer.server.port=8787
 
-  admin:
-    profiles: [admin]
-    build: ${ADMIN_REPO:-../ai-theatre-admin}
-    image: ai-theatre-dashboard:latest
-    restart: unless-stopped
-    depends_on:
-      app:
-        condition: service_healthy
-    # Its settings are checked when it starts (not here, so the app alone needs none of them):
-    # DASHBOARD_URL, ADMIN_API_KEY_ID, ADMIN_API_SECRET and DASHBOARD_SECRET (openssl rand -hex 32).
-    environment:
-      # The dashboard talks to the app over the compose network.
-      APP_URL: http://app:8787
-      DASHBOARD_URL: ${DASHBOARD_URL:-}
-      ADMIN_API_PATH: ${ADMIN_API_PATH:-/api/insider}
-      ADMIN_API_KEY_ID: ${ADMIN_API_KEY_ID:-}
-      ADMIN_API_SECRET: ${ADMIN_API_SECRET:-}
-      DASHBOARD_SECRET: ${DASHBOARD_SECRET:-}
-      TRUST_PROXY: ${TRUST_PROXY:-true}
-    ports:
-      # Only this machine: reach it through your https reverse proxy.
-      - "127.0.0.1:${DASHBOARD_PORT:-8790}:8790"
-    volumes:
-      - admin:/data
+networks:
+  traefik:
+    external: true
+    name: ${TRAEFIK_NETWORK:-traefik}
 
 volumes:
   db:
   data:
-  admin:

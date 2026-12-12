@@ -41,11 +41,13 @@ docker compose up -d --build                                     # http://localh
   with `PROVIDERS_FILE=/config/providers.json` if you have your own.
 - Lessons, recordings, exports and the downloaded voice model are kept in the `data` volume; the
   database in `db`. Postgres is not published outside the compose network.
-- With the admin dashboard (repo `ai-theatre-dashboard`) checked out next to this folder as `../ai-theatre-admin` (or set `ADMIN_REPO` to its folder):
-  set `ADMIN_API_KEY_ID`, `ADMIN_API_SECRET`, `ADMIN_API_PATH`, `DASHBOARD_URL` and `DASHBOARD_SECRET`,
-  then `docker compose --profile admin up -d --build`. It listens on 127.0.0.1:8790 only; add your first
-  admin with `docker compose exec admin npm run admins -- add you@example.com --role operator`.
-- Put both behind an https reverse proxy (Caddy, nginx, a load balancer). `/healthz` answers `ok`.
+- Traefik runs separately on the same machine and serves the app over https. The app joins its Docker
+  network (`TRAEFIK_NETWORK`, default `traefik`; create it with `docker network create traefik`) and
+  labels itself for `APP_DOMAIN`; set `TRAEFIK_ENTRYPOINT` and `TRAEFIK_CERTRESOLVER` to your Traefik's
+  names. Port 8787 is open to the machine itself only. `/healthz` answers `ok`.
+- The admin dashboard is deployed on its own (Vercel) and reaches the app over https.
+- `.github/workflows/deploy.yml` deploys on every push to `pi`: over SSH it clones the repo on the
+  server (or pulls it), then runs `docker compose up -d --build` there. Its secrets are at the top.
 
 ## Using it
 
