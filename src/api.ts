@@ -90,6 +90,7 @@ export const api = {
   latestExport: (projectId: string, kind: 'mp4' | 'scorm') =>
     call<ExportStatus | null>(`/api/exports/latest?projectId=${encodeURIComponent(projectId)}&kind=${kind}`),
   activeExport: () => call<ExportStatus | null>('/api/exports/active'),
+  exportLink: (id: string) => call<{ url: string }>(`/api/exports/${id}/link`, { method: 'POST' }),
 
   workspaceProviders: () => call<WorkspaceProvider[]>('/api/workspace-providers'),
   addWorkspaceProvider: (provider: NewWorkspaceProvider) => call<WorkspaceProvider>('/api/workspace-providers', json('POST', provider)),

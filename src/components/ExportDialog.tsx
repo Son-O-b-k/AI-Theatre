@@ -1,7 +1,8 @@
-import { Download, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ExportStatus } from '../../shared/protocol'
 import { api } from '../api'
+import { DownloadButton } from './DownloadButton'
 import { Button } from './ui/Button'
 import { Dialog } from './ui/Dialog'
 
@@ -28,8 +29,6 @@ export function ago(iso: string): string {
   if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
 }
-
-export const downloadUrl = (job: ExportStatus) => `/api/exports/${job.id}/file`
 
 /**
  * Starts an export, or shows the lesson's latest one: still running (with its progress) or ready to
@@ -86,11 +85,7 @@ export function ExportDialog({ projectId, kind, allowed, onSeePlans, onClose }: 
         <div className="mt-4">
           <p className="text-sm text-dim">Your {noun} is ready. Made {ago(job.createdAt)}.</p>
           <div className="mt-3 flex gap-2">
-            <a href={downloadUrl(job)} download>
-              <Button variant="primary" size="sm">
-                <Download className="size-3.5" /> Download
-              </Button>
-            </a>
+            <DownloadButton job={job} />
             <Button size="sm" onClick={start} title="Make it again, with the lesson as it is now">
               Export again
             </Button>

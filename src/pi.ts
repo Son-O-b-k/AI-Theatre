@@ -17,6 +17,7 @@ interface PiSdk {
     scopes: string[],
     onIncompletePaymentFound: (payment: PiPaymentDTO) => void,
   ): Promise<{ accessToken: string; user: { uid: string; username?: string } }>
+  openUrlInSystemBrowser?(url: string): Promise<void>
   createPayment(
     data: { amount: number; memo: string; metadata: object },
     callbacks: {
@@ -117,4 +118,22 @@ export async function payWithPi(plan: 'creator' | 'pro', interval: Interval): Pr
       },
     )
   })
+}
+
+/** Pi Browser says so in its user agent. It cannot save files, so downloads go another way there. */
+export const inPiBrowser = () => /PiBrowser/i.test(navigator.userAgent)
+
+/**
+ * Opens a link in the phone's own browser, which can save files. In an older Pi Browser without
+ * that, it opens here instead, which is no worse than before.
+ */
+export async function openInSystemBrowser(url: string): Promise<void> {
+  const absolute = new URL(url, location.origin).href
+  try {
+    const pi = await sdk()
+    if (pi.openUrlInSystemBrowser) return await pi.openUrlInSystemBrowser(absolute)
+  } catch {
+    // fall through
+  }
+  location.href = absolute
 }

@@ -21,7 +21,7 @@ import { accountRoutes } from './routes/account'
 import { aiRoutes } from './routes/ai'
 import { authRoutes } from './routes/auth'
 import { billingRoutes } from './routes/billing'
-import { exportRoutes } from './routes/exports'
+import { downloadRoutes, exportRoutes } from './routes/exports'
 import { brandRoutes } from './routes/brand'
 import { jobRoutes } from './routes/jobs'
 import type { Deps } from './routes/context'
@@ -74,6 +74,7 @@ app.route('/api/jobs', jobRoutes(deps, jobs))
 app.route('/api/sources', sourceRoutes(deps))
 app.route('/api/images', imageRoutes(deps))
 app.route('/api/exports', exportRoutes(deps, exports))
+app.route('/api/download', downloadRoutes(exports))
 app.route('/api/projects', projectRoutes(deps))
 // Only the admin dashboard's server can use this, with signed requests (server/admin/api.ts).
 app.route(adminApiPath(), adminRoutes(deps, adminApiConfig()))

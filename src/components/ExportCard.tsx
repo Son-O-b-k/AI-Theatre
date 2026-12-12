@@ -2,7 +2,7 @@ import { CircleAlert, Download, Loader2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ExportStatus } from '../../shared/protocol'
 import { api } from '../api'
-import { downloadUrl } from './ExportDialog'
+import { DownloadButton } from './DownloadButton'
 import { Button } from './ui/Button'
 
 /**
@@ -63,11 +63,9 @@ export function ExportCard({ job, onDismiss }: { job: ExportStatus; onDismiss():
             </div>
           )}
           {job.status === 'done' && (
-            <a href={downloadUrl(job)} download onClick={onDismiss} className="mt-2 inline-block">
-              <Button variant="primary" size="sm">
-                <Download className="size-3.5" /> Download
-              </Button>
-            </a>
+            <div className="mt-2">
+              <DownloadButton job={job} onDone={onDismiss} />
+            </div>
           )}
         </div>
         {job.status !== 'running' && (

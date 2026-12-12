@@ -3,7 +3,7 @@
 // kept in data/app-secret.key. Keep that file (or the variable) safe: lose it and stored keys
 // must be entered again.
 
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -38,4 +38,16 @@ export function decrypt(sealed: string): string {
   const decipher = createDecipheriv('aes-256-gcm', secretKey(), Buffer.from(iv, 'base64'))
   decipher.setAuthTag(Buffer.from(tag, 'base64'))
   return Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8')
+}
+
+/** A signature of `text` with the app's secret, safe to put in a URL. */
+export function sign(text: string): string {
+  return createHmac('sha256', secretKey()).update(text).digest('base64url')
+}
+
+/** Whether `signature` is sign(text), compared in constant time. */
+export function signedBy(text: string, signature: string): boolean {
+  const expected = Buffer.from(sign(text))
+  const given = Buffer.from(signature)
+  return expected.length === given.length && timingSafeEqual(expected, given)
 }
