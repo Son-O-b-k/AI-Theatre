@@ -31,3 +31,6 @@ echo "Sending $(git log --oneline -1) to $ENVIRONMENT"
 rsync -az --delete --exclude /.env --exclude /config/ "$src/" "$TARGET:$DIR/"
 ssh "$TARGET" "cd '$DIR' && docker compose up -d --build --remove-orphans --wait && docker image prune -f >/dev/null"
 echo "Deployed $ENVIRONMENT."
+
+# scripts/deploy.sh mainnet root@135.126.197.111
+# scripts/deploy.sh testnet root@135.126.197.111
