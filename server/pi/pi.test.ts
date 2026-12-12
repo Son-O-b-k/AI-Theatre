@@ -102,6 +102,21 @@ describe('Pi', () => {
     await assert.rejects(signIn(db, row!.email, 'pi'), /Wrong email or password/)
   })
 
+  test('a new Pi uid (another app registration) keeps the account its username already has', async () => {
+    const before = await piSignIn(db, { uid: 'uid-grace', username: 'grace' })
+    const moved = await piSignIn(db, { uid: 'uid-grace-new-registration', username: 'grace' })
+    assert.equal(moved.userId, before.userId)
+    assert.equal(moved.workspaceId, before.workspaceId)
+    // The new uid is the account's now, so the next sign-in finds it directly.
+    assert.equal((await piSignIn(db, { uid: 'uid-grace-new-registration', username: 'grace' })).userId, before.userId)
+    // A username shared by two accounts says nothing about who this is: a new account, as before.
+    const one = await piSignIn(db, { uid: 'uid-twin-1', username: 'twin-1' })
+    const two = await piSignIn(db, { uid: 'uid-twin-2', username: 'twin-2' })
+    await db.run("UPDATE users SET pi_username = 'twin' WHERE id IN (?, ?)", one.userId, two.userId)
+    const third = await piSignIn(db, { uid: 'uid-twin-3', username: 'twin' })
+    assert.ok(![one.userId, two.userId].includes(third.userId))
+  })
+
   test('a payment buys a month of the plan, granted once however often completion is retried', async () => {
     await pay('p1', 15, 'creator', 'month')
     await completePayment(db, pi.api, ada, 'p1', 'tx-p1')

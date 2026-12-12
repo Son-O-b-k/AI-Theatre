@@ -111,6 +111,17 @@ export async function unsuspendUser(db: Db, userId: string): Promise<void> {
  */
 export async function piSignIn(db: Db, pi: { uid: string; username?: string }): Promise<Account> {
   let user = await db.get<UserRow & { pi_username: string | null }>('SELECT * FROM users WHERE pi_uid = ?', pi.uid)
+  if (!user && pi.username) {
+    // Pi gives a person a different uid in each app registration, so moving the app to another
+    // registration (a new address in the Pi portal) changes every uid while usernames stay. An unknown
+    // uid whose username belongs to exactly one account is that person: keep their account.
+    const named = await db.all<UserRow & { pi_username: string | null }>('SELECT * FROM users WHERE pi_username = ?', pi.username)
+    if (named.length === 1) {
+      await db.run('UPDATE users SET pi_uid = ? WHERE id = ?', pi.uid, named[0].id)
+      user = named[0]
+      console.log(`Pi sign-in: @${pi.username} has a new Pi uid (another app registration); kept their account`)
+    }
+  }
   if (!user) {
     const userId = newId()
     const workspaceId = newId()
