@@ -44,6 +44,7 @@ interface PaymentRow {
   interval: Interval
   amount: string
   status: 'approved' | 'completed' | 'cancelled'
+  memo: string | null
 }
 
 type Payer = Pick<Account, 'userId' | 'workspaceId'>
@@ -92,9 +93,9 @@ export async function approvePayment(db: Db, pi: PiApi, account: Payer, paymentI
   const { plan, interval } = checked
 
   await db.run(
-    `INSERT INTO pi_payments (id, workspace_id, user_id, plan, interval, amount, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, 'approved', ?) ON CONFLICT (id) DO NOTHING`,
-    paymentId, account.workspaceId, account.userId, plan, interval, String(payment.amount), now(),
+    `INSERT INTO pi_payments (id, workspace_id, user_id, plan, interval, amount, status, created_at, memo)
+     VALUES (?, ?, ?, ?, ?, ?, 'approved', ?, ?) ON CONFLICT (id) DO NOTHING`,
+    paymentId, account.workspaceId, account.userId, plan, interval, String(payment.amount), now(), payment.memo ?? null,
   )
   const row = await db.get<PaymentRow>('SELECT * FROM pi_payments WHERE id = ?', paymentId)
   if (row!.workspace_id !== account.workspaceId) fail(409, 'This payment was started in another workspace.')
@@ -140,6 +141,8 @@ export type Settled = 'completed' | 'cancelled' | 'already completed' | 'already
 /** Finishes a payment that was sent; cancels one that never was. Shared by people and admins. */
 async function settle(db: Db, pi: PiApi, payer: Payer, payment: PiPayment): Promise<Settled> {
   const id = payment.identifier
+  // Payments recorded before memos were kept get theirs whenever Pi is asked about them again.
+  if (payment.memo) await db.run('UPDATE pi_payments SET memo = ? WHERE id = ? AND memo IS NULL', payment.memo, id)
   const row = await db.get<PaymentRow>('SELECT * FROM pi_payments WHERE id = ?', id)
   if (row?.status === 'completed') return 'already completed'
   if (payment.status.cancelled || payment.status.user_cancelled) {
@@ -188,6 +191,8 @@ export interface PiPaymentView {
   amount: number
   status: PaymentRow['status']
   txid: string | null
+  /** What Pi showed the payer; null for payments recorded before memos were kept. */
+  memo: string | null
   createdAt: string
   completedAt: string | null
 }
@@ -196,7 +201,7 @@ export interface PiPaymentView {
 export async function paymentsForAdmin(db: Db, status: PaymentRow['status'] | null, limit: number, offset: number) {
   const where = status ? 'WHERE p.status = ?' : ''
   const args = status ? [status] : []
-  const rows = await db.all<{ id: string; user_id: string; pi_username: string | null; email: string; workspace_id: string; name: string; plan: PlanId; interval: Interval; amount: string; status: PaymentRow['status']; txid: string | null; created_at: string; completed_at: string | null }>(
+  const rows = await db.all<{ id: string; user_id: string; pi_username: string | null; email: string; workspace_id: string; name: string; plan: PlanId; interval: Interval; amount: string; status: PaymentRow['status']; txid: string | null; memo: string | null; created_at: string; completed_at: string | null }>(
     `SELECT p.*, u.pi_username, u.email, w.name FROM pi_payments p JOIN users u ON u.id = p.user_id JOIN workspaces w ON w.id = p.workspace_id
      ${where} ORDER BY p.created_at DESC LIMIT ${limit} OFFSET ${offset}`,
     ...args,
@@ -214,6 +219,7 @@ export async function paymentsForAdmin(db: Db, status: PaymentRow['status'] | nu
     amount: Number(r.amount),
     status: r.status,
     txid: r.txid,
+    memo: r.memo,
     createdAt: r.created_at,
     completedAt: r.completed_at,
   }))

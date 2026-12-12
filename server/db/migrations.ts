@@ -285,4 +285,7 @@ export const MIGRATIONS: Migration[] = [
       updated_at TEXT NOT NULL
     );`,
   ),
+  // Pi only: the memo Pi shows the payer for each payment, kept for the dashboard. Appended after
+  // main's migrations; main's later ones go after this one in this edition.
+  sql(() => `ALTER TABLE pi_payments ADD COLUMN memo TEXT;`),
 ]

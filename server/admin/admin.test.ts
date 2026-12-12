@@ -210,7 +210,7 @@ describe('admin API', () => {
   test('Pi payments are listed, and an admin settles one from what Pi says, recorded in the audit', async () => {
     const ada = await piSignIn(db, { uid: 'uid-ada', username: 'ada' })
     const payment = {
-      identifier: 'pay1', user_uid: 'uid-ada', amount: 15, memo: '', metadata: { plan: 'creator', interval: 'month' }, direction: 'user_to_app', network: 'Pi Testnet',
+      identifier: 'pay1', user_uid: 'uid-ada', amount: 15, memo: 'AI Theatre Creator, one month', metadata: { plan: 'creator', interval: 'month' }, direction: 'user_to_app', network: 'Pi Testnet',
       status: { developer_approved: true, transaction_verified: false, developer_completed: false, cancelled: false, user_cancelled: false },
       transaction: null,
     }
@@ -224,10 +224,12 @@ describe('admin API', () => {
 
     assert.equal((await (await call('GET', '/overview').send()).json()).openPiPayments, 1, 'approved long ago and never finished')
     const listed = await (await call('GET', '/payments?status=approved').send()).json()
-    assert.deepEqual([listed.total, listed.payments[0].who, listed.payments[0].amount], [1, '@ada', 15])
+    assert.deepEqual([listed.total, listed.payments[0].who, listed.payments[0].amount, listed.payments[0].memo], [1, '@ada', 15, null], 'recorded before memos were kept')
 
     assert.deepEqual(await (await call('POST', '/payments/pay1/settle').send()).json(), { outcome: 'cancelled' }, 'never sent, so cancelled')
     assert.deepEqual(cancelled, ['pay1'])
+    const after = await (await call('GET', '/payments').send()).json()
+    assert.equal(after.payments[0].memo, 'AI Theatre Creator, one month', 'filled in from what Pi said when settling')
     assert.equal((await call('POST', '/payments/not%20an%20id/settle').send()).status, 400)
     const [entry] = await (await call('GET', `/audit?target=${ada.userId}`).send()).json()
     assert.deepEqual([entry.action, entry.details], ['payment.settle', { payment: 'pay1', outcome: 'cancelled' }])

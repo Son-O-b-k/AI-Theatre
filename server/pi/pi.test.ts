@@ -121,6 +121,8 @@ describe('Pi', () => {
     await pay('p1', 15, 'creator', 'month')
     await completePayment(db, pi.api, ada, 'p1', 'tx-p1')
     await completePayment(db, pi.api, ada, 'p1', 'tx-p1')
+    const recorded = await db.get<{ memo: string; txid: string }>('SELECT memo, txid FROM pi_payments WHERE id = ?', 'p1')
+    assert.deepEqual([recorded?.memo, recorded?.txid], ['AI Theatre', 'tx-p1'], 'the memo Pi showed and the transaction are kept')
     const s = await billing.summary(ada.workspaceId)
     assert.equal(s.plan, 'creator')
     const days = (Date.parse(s.subscription!.currentPeriodEnd!) - Date.now()) / DAY
