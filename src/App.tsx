@@ -58,13 +58,17 @@ const STACKED_HEIGHT: Record<Format, string> = {
 }
 
 const FORMAT_KEY = 'ai-theatre:format'
-/** The format new lessons start in: the one chosen last on this browser. */
+/**
+ * The format new lessons start in: the one chosen last on this browser, else vertical on a phone
+ * (people hold it upright) and the default elsewhere. Every format stays available on every screen.
+ */
 function savedFormat(): Format {
+  const fallback = (): Format => (window.matchMedia('(max-width: 639px)').matches ? 'portrait' : DEFAULT_FORMAT)
   try {
     const saved = localStorage.getItem(FORMAT_KEY)
-    return FORMATS.find((f) => f === saved) ?? DEFAULT_FORMAT
+    return FORMATS.find((f) => f === saved) ?? fallback()
   } catch {
-    return DEFAULT_FORMAT
+    return fallback()
   }
 }
 
@@ -546,8 +550,8 @@ export function App({ account, onAccountChange, onSignOut, initialNotice, initia
         </>
       ) : (
         <main className="relative min-h-0 min-w-0">
-          {sidebarToggle && <div className="absolute top-4 left-4 z-10">{sidebarToggle}</div>}
           <Home
+            toolbar={sidebarToggle || undefined}
             recent={projects.summaries}
             busy={generator.busy}
             status={generator.status}
