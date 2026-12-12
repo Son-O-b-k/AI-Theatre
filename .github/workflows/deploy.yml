@@ -1,10 +1,10 @@
-# Deploys this repository to a server over SSH: the first time it clones the branch into
-# DEPLOY_PATH, after that it pulls; then `docker compose up -d --build` there.
+# Deploys this repository to a server over SSH: it fetches the branch into DEPLOY_PATH (the
+# first time too), then runs `docker compose up -d --build` there.
 #
 # Secrets: GH_APP_ID, GH_APP_PRIVATE_KEY (a GitHub App with Contents: read on this repository),
 # DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS (ssh-keyscan -t ed25519 <host>),
-# DEPLOY_PATH (the folder on the server). The server needs git and Docker, and the project's
-# .env in DEPLOY_PATH (git leaves it alone).
+# DEPLOY_PATH (the folder on the server). The server needs git and Docker. Put the project's .env
+# (and config/) in DEPLOY_PATH before the first deploy and edit them there; git leaves them alone.
 
 name: Deploy
 
@@ -41,16 +41,12 @@ jobs:
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           ssh "$TARGET" "DIR='$DIR' URL='$URL' BRANCH='$BRANCH' bash -s" <<'EOF'
           set -euo pipefail
-          if [ -d "$DIR/.git" ]; then
-            cd "$DIR"
-            # The token is used for this fetch only, never saved in the clone.
-            git fetch --quiet "$URL" "$BRANCH"
-            git reset --hard FETCH_HEAD    # leaves untracked files (.env, config/) alone
-          else
-            git clone --quiet --branch "$BRANCH" "$URL" "$DIR"
-            cd "$DIR"
-            git remote set-url origin "https://github.com/${URL#*@github.com/}"
-          fi
+          mkdir -p "$DIR" && cd "$DIR"
+          # The first time, the folder may already hold .env and config/, so init rather than clone.
+          [ -d .git ] || git init --quiet
+          # The token is used for this fetch only, never saved in the clone.
+          git fetch --quiet "$URL" "$BRANCH"
+          git reset --quiet --hard FETCH_HEAD    # leaves untracked files (.env, config/) alone
           docker compose up -d --build --remove-orphans --wait
           docker image prune -f
           EOF
