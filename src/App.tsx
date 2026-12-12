@@ -18,6 +18,7 @@ import { AccountDialog } from './components/AccountDialog'
 import { BillingDialog } from './components/BillingDialog'
 import { PiBillingDialog } from './components/PiBillingDialog'
 import { ExportCard, useBackgroundExport } from './components/ExportCard'
+import { PlanEndingCard } from './components/PlanEndingCard'
 import { ExportDialog } from './components/ExportDialog'
 import { ShareDialog } from './components/ShareDialog'
 import { WorkspaceDialog, type WorkspaceTab } from './components/workspace/WorkspaceDialog'
@@ -638,6 +639,7 @@ export function App({ account, onAccountChange, onSignOut, initialNotice, initia
         />
       )}
       {background.job && !exporting && <ExportCard job={background.job} onDismiss={background.dismiss} />}
+      {!error && !notice && !background.job && !billingOpen && <PlanEndingCard billing={billing} onRenew={() => setBillingOpen(true)} />}
       {shareOpen && project && (
         <ShareDialog
           projectId={project.id}
