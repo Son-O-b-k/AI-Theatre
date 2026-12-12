@@ -1,5 +1,6 @@
-import { Check, type LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Check, ChevronDown, type LucideIcon } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useMediaQuery } from '../../hooks/useLayout'
 import { cx } from './cx'
 
 interface MenuProps {
@@ -9,10 +10,25 @@ interface MenuProps {
   side?: 'top' | 'bottom'
 }
 
-/** A dropdown that closes on outside click, Escape, or choosing an item. */
+/**
+ * A dropdown that closes on outside click, Escape, or choosing an item. On a phone it opens as a sheet
+ * along the bottom of the screen. When it holds more than fits, a fade with "More" marks the bottom
+ * edge until it is scrolled to the end: phones show no scrollbar to say so.
+ */
 export function Menu({ trigger, children, align = 'end', side = 'bottom' }: MenuProps) {
   const [open, setOpen] = useState(false)
+  const [more, setMore] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const phone = useMediaQuery('(max-width: 639px)')
+
+  const measure = () => {
+    const el = list.current
+    setMore(!!el && el.scrollHeight - el.scrollTop - el.clientHeight > 4)
+  }
+  useLayoutEffect(() => {
+    if (open) measure()
+  }, [open, phone])
 
   useEffect(() => {
     if (!open) return
@@ -31,17 +47,36 @@ export function Menu({ trigger, children, align = 'end', side = 'bottom' }: Menu
   return (
     <div ref={root} className="relative">
       {trigger({ open, toggle: () => setOpen((value) => !value) })}
+      {open && phone && <div aria-hidden className="fixed inset-0 z-30 bg-ink/30" onPointerDown={() => setOpen(false)} />}
       {open && (
         <div
-          role="menu"
-          onClick={() => setOpen(false)}
           className={cx(
-            'absolute z-30 max-h-[70vh] w-max min-w-64 overflow-y-auto rounded-xl border border-line-strong bg-raised p-1.5 shadow-xl shadow-ink/10',
-            align === 'end' ? 'right-0' : 'left-0',
-            side === 'bottom' ? 'top-full mt-2' : 'bottom-full mb-2',
+            'z-30 overflow-hidden border border-line-strong bg-raised shadow-xl shadow-ink/10',
+            phone
+              ? 'fixed inset-x-2 bottom-2 rounded-2xl'
+              : cx('absolute w-max min-w-64 rounded-xl', align === 'end' ? 'right-0' : 'left-0', side === 'bottom' ? 'top-full mt-2' : 'bottom-full mb-2'),
           )}
         >
-          {children}
+          <div
+            ref={list}
+            role="menu"
+            onClick={() => setOpen(false)}
+            onScroll={measure}
+            className={cx('overflow-y-auto overscroll-contain p-1.5', phone ? 'max-h-[75dvh] pb-3' : 'max-h-[70vh]')}
+          >
+            {phone && <div aria-hidden className="mx-auto mt-1 mb-2 h-1 w-10 rounded-full bg-line-strong" />}
+            {children}
+          </div>
+          {more && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 bottom-0 flex h-12 items-end justify-center bg-gradient-to-t from-raised via-raised/90 to-transparent pb-1.5 text-[11px] font-medium text-faint"
+            >
+              <span className="flex items-center gap-1">
+                More <ChevronDown className="size-3.5" />
+              </span>
+            </div>
+          )}
         </div>
       )}
     </div>
