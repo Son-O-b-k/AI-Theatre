@@ -1,4 +1,4 @@
-# AI Theatre with Postgres, served through a Traefik that runs on its own on the same machine.
+# AI Theatre, using a Postgres and a Traefik that each run on their own on the same machine.
 #
 #   cp .env.example .env              # fill in at least the required values below
 #   docker compose up -d --build      # the app on http://localhost:8787 (this machine only)
@@ -10,13 +10,17 @@
 # must exist: docker network create traefik) and tells it, through labels, to serve APP_DOMAIN on
 # TRAEFIK_ENTRYPOINT with certificates from TRAEFIK_CERTRESOLVER. Use the names your Traefik uses.
 # Behind Traefik the app sees Traefik's address, not the caller's: leave ADMIN_API_ALLOWED_IPS empty.
+#
+# Postgres is not part of this file either. The app joins the database's Docker network
+# (DB_NETWORK, default db) and connects with DATABASE_URL, e.g. through PgBouncer:
+#   DATABASE_URL=postgres://postgres:<password>@pgbouncer:5432/app
 
 name: ai-theatre
 
 x-app-env: &app-env
   # ── Required ──
   PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL, the address people use, e.g. https://theatre.example.com}
-  DATABASE_URL: postgres://${POSTGRES_USER:-theatre}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD (openssl rand -hex 24)}@db:5432/${POSTGRES_DB:-theatre}
+  DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL, e.g. postgres://postgres:<password>@pgbouncer:5432/app}
   # ── AI (at least one, or Ollama) ──
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
@@ -58,29 +62,10 @@ x-app-env: &app-env
   ADMIN_API_ALLOWED_IPS: ${ADMIN_API_ALLOWED_IPS:-}
 
 services:
-  db:
-    image: postgres:17-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-theatre}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD (openssl rand -hex 24)}
-      POSTGRES_DB: ${POSTGRES_DB:-theatre}
-    volumes:
-      - db:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-    # Not published: only the app reaches it, on the compose network.
-
   app:
     build: .
     image: ai-theatre:latest
     restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
     environment: *app-env
     ports:
       # Only this machine; everyone else comes in through Traefik.
@@ -88,7 +73,7 @@ services:
     volumes:
       - data:/data
       - ${CONFIG_DIR:-./config}:/config:ro
-    networks: [default, traefik]
+    networks: [db, traefik]
     labels:
       - traefik.enable=true
       - traefik.docker.network=${TRAEFIK_NETWORK:-traefik}
@@ -98,10 +83,12 @@ services:
       - traefik.http.services.ai-theatre.loadbalancer.server.port=8787
 
 networks:
+  db:
+    external: true
+    name: ${DB_NETWORK:-db}
   traefik:
     external: true
     name: ${TRAEFIK_NETWORK:-traefik}
 
 volumes:
-  db:
   data:

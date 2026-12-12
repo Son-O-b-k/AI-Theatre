@@ -26,10 +26,10 @@ The landing page is at `/` (`src/landing/`) and the app at `/app`. The landing p
 ## Run with Docker
 
 `Dockerfile` builds one image (the page and the API; about 1 GB, most of it the voice model's runtime).
-`compose.yaml` runs it with Postgres:
+`compose.yaml` runs it next to a Postgres and a Traefik that run separately on the same machine:
 
 ```bash
-cp .env.example .env        # set at least PUBLIC_URL and POSTGRES_PASSWORD (openssl rand -hex 24)
+cp .env.example .env        # set at least PUBLIC_URL and DATABASE_URL
 mkdir -p config && cp billing.example.json config/billing.json   # your payment settings (required in production)
 docker compose up -d --build                                     # http://localhost:8787
 ```
@@ -40,7 +40,8 @@ docker compose up -d --build                                     # http://localh
 - `config/` (or `CONFIG_DIR`) is mounted read-only at `/config`: `billing.json`, and `providers.json`
   with `PROVIDERS_FILE=/config/providers.json` if you have your own.
 - Lessons, recordings, exports and the downloaded voice model are kept in the `data` volume; the
-  database in `db`. Postgres is not published outside the compose network.
+  database lives with Postgres. The app joins the database's Docker network (`DB_NETWORK`, default
+  `db`) and connects with `DATABASE_URL`, e.g. `postgres://postgres:<password>@pgbouncer:5432/app`.
 - Traefik runs separately on the same machine and serves the app over https. The app joins its Docker
   network (`TRAEFIK_NETWORK`, default `traefik`; create it with `docker network create traefik`) and
   labels itself for `APP_DOMAIN`; set `TRAEFIK_ENTRYPOINT` and `TRAEFIK_CERTRESOLVER` to your Traefik's
