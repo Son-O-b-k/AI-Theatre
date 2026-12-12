@@ -57,6 +57,10 @@ const json = (method: string, body: unknown): RequestInit => ({
 
 type PlanChoice = { plan: 'creator' | 'pro'; interval: Interval }
 
+/** The support address, asked for once. */
+let support: Promise<string> | undefined
+
+
 export const api = {
   me: () => call<AccountInfo>('/api/auth/me'),
   signUp: (email: string, password: string) => call<{ email: string }>('/api/auth/signup', json('POST', { email, password })),
@@ -91,6 +95,7 @@ export const api = {
     call<ExportStatus | null>(`/api/exports/latest?projectId=${encodeURIComponent(projectId)}&kind=${kind}`),
   activeExport: () => call<ExportStatus | null>('/api/exports/active'),
   exportLink: (id: string) => call<{ url: string }>(`/api/exports/${id}/link`, { method: 'POST' }),
+  supportEmail: () => (support ??= call<{ email: string }>('/api/legal/contact').then((r) => r.email, () => '')),
 
   workspaceProviders: () => call<WorkspaceProvider[]>('/api/workspace-providers'),
   addWorkspaceProvider: (provider: NewWorkspaceProvider) => call<WorkspaceProvider>('/api/workspace-providers', json('POST', provider)),

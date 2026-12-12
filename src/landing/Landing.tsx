@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { PLANS, type Plan } from '../../shared/plans'
 import { Logo } from '../components/Logo'
 import { cx } from '../components/ui/cx'
+import { useSupportEmail } from '../hooks/useSupportEmail'
 import { ExamplePlayer } from './ExamplePlayer'
 
 const APP = '/app'
@@ -287,6 +288,7 @@ function Closing() {
 }
 
 function Footer() {
+  const support = useSupportEmail()
   return (
     <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-10 text-sm text-faint sm:px-6">
       <Logo className="text-ink" />
@@ -297,6 +299,11 @@ function Footer() {
         <a href="/terms" className="hover:text-ink">
           Terms
         </a>
+        {support && (
+          <a href={`mailto:${support}`} className="hover:text-ink">
+            Contact
+          </a>
+        )}
       </nav>
       <p>© {new Date().getFullYear()} AI Theatre</p>
     </footer>

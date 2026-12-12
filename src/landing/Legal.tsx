@@ -1,12 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { LegalDocument, LegalKind } from '../../shared/protocol'
 import { Logo } from '../components/Logo'
+import { useSupportEmail } from '../hooks/useSupportEmail'
 
 /**
  * The privacy policy and terms, at /privacy and /terms (?lang=fr for a translation). The text comes
  * from the server, where admins edit it, and is drawn as React elements: nothing in it can run.
  */
 export function Legal({ kind }: { kind: LegalKind }) {
+  const support = useSupportEmail()
   const [doc, setDoc] = useState<LegalDocument | null>(null)
   const [failed, setFailed] = useState(false)
   const [lang, setLang] = useState(() => new URLSearchParams(location.search).get('lang') ?? navigator.language)
@@ -70,6 +72,11 @@ export function Legal({ kind }: { kind: LegalKind }) {
           <a href="/terms" className="hover:text-ink" aria-current={kind === 'terms' ? 'page' : undefined}>
             Terms
           </a>
+          {support && (
+            <a href={`mailto:${support}`} className="hover:text-ink">
+              Contact
+            </a>
+          )}
         </nav>
       </main>
     </div>

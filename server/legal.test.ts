@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import type { Db } from './db'
 import { deleteLegalDocument, Lang, legalDocument, legalOverview, saveLegalDocument, saveLegalSettings } from './legal'
+import { legalRoutes } from './routes/legal'
+import type { Deps } from './routes/context'
 import { freshDb } from './test-db'
 
 describe('privacy policy and terms', () => {
@@ -21,6 +23,13 @@ describe('privacy policy and terms', () => {
     assert.match(filled.body, /write to privacy@example\.com/)
     assert.doesNotMatch(filled.body, /\{\{/)
     assert.match((await legalDocument(db, 'terms', 'en', true)).body, /\{\{operator\}\}/, 'kept as placeholders for editing')
+  })
+
+  test('anyone can ask where to write for help: the contact address, or nothing before one is set', async () => {
+    const app = legalRoutes({ db } as Deps)
+    assert.deepEqual(await (await app.request('/contact')).json(), { email: '' })
+    await saveLegalSettings(db, { operator: '', contact: 'help@example.com' })
+    assert.deepEqual(await (await app.request('/contact')).json(), { email: 'help@example.com' })
   })
 
   test('a translation is shown in its language, and "pt-BR" falls back to "pt", then English', async () => {

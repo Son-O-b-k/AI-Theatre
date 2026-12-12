@@ -1,7 +1,8 @@
-import { BookOpen, ChevronsUpDown, Cpu, Download, KeyRound, LogOut, MoreHorizontal, PanelLeftClose, Plus, Sparkles, Trash2, Upload, UserCog, Users } from 'lucide-react'
+import { BookOpen, ChevronsUpDown, Cpu, Download, KeyRound, LifeBuoy, LogOut, MoreHorizontal, PanelLeftClose, Plus, Sparkles, Trash2, Upload, UserCog, Users } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
 import { LESSON_TOKENS, PLANS } from '../../shared/plans'
 import type { AccountInfo, ModelTarget, ProjectSummary, ProviderInfo } from '../../shared/protocol'
+import { useSupportEmail } from '../hooks/useSupportEmail'
 import { UsageBar } from './BillingDialog'
 import { Logo } from './Logo'
 import { Button } from './ui/Button'
@@ -250,6 +251,7 @@ type CardProps = Pick<Props, 'account' | 'onOpenAccount' | 'onOpenBilling' | 'on
 function AccountCard({ account, onOpenAccount, onOpenBilling, onOpenTeam, onSwitchWorkspace, onResendVerification, onSignOut }: CardProps) {
   const { billing, workspaces, workspace } = account
   const plan = PLANS[billing.plan]
+  const support = useSupportEmail()
   return (
     <div className="mx-3 mt-3 rounded-xl border border-line bg-raised p-3">
       <div className="flex items-center gap-2">
@@ -259,6 +261,13 @@ function AccountCard({ account, onOpenAccount, onOpenBilling, onOpenTeam, onSwit
         <Button variant="ghost" size="icon-sm" onClick={onOpenAccount} title="Account: your review, deleting the account">
           <UserCog className="size-3.5" />
         </Button>
+        {support && (
+          <a href={`mailto:${support}?subject=AI%20Theatre%20help`} title={`Help: write to ${support}`} aria-label="Help">
+            <Button variant="ghost" size="icon-sm" tabIndex={-1}>
+              <LifeBuoy className="size-3.5" />
+            </Button>
+          </a>
+        )}
         <Button variant="ghost" size="icon-sm" onClick={onSignOut} title="Sign out">
           <LogOut className="size-3.5" />
         </Button>
