@@ -33,6 +33,12 @@ Pictures found through Openverse belong to their creators and come with their ow
 
 The free plan costs nothing. Paid plans are paid in Pi, inside Pi Browser, at the price shown before you pay. Each payment adds a month or a year to your plan, and nothing renews by itself: when the time you paid for ends, you go back to the free plan unless you pay again. A plan is only added once Pi Network has confirmed your payment. If you paid and your plan did not change, write to {{contact}} with the payment id and we will sort it out. Pi payments cannot be reversed by us once they are complete, except where the law requires it.
 
+If you move up to a higher plan while you still have time on a lower one, the higher plan starts straight away and the days you had left are converted into days of the higher plan, in proportion to the two plans' prices. You can't move down to a lower plan while a higher one is running: choose it when the current one ends.
+
+When your paid time ends, your lessons stay yours and you can keep watching and editing them, and videos you already exported can still be downloaded. What the free plan doesn't include stops: links you shared stop working, and you can't make new videos. Pay again and they work again.
+
+If you delete your account while you still have paid time, that time ends with it and is not refunded.
+
 ## Your own AI keys
 
 If you add a key for another AI service, that service charges you for what you use, under its own terms. You are responsible for keeping the key and the account behind it in good order.
