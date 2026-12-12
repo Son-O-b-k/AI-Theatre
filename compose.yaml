@@ -77,7 +77,8 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=${TRAEFIK_NETWORK:-traefik}
-      - traefik.http.routers.ai-theatre.rule=Host(`${APP_DOMAIN:-localhost}`)
+      # A second address (APP_DOMAIN_2) is optional; unset, the rule names APP_DOMAIN twice.
+      - traefik.http.routers.ai-theatre.rule=Host(`${APP_DOMAIN:-localhost}`) || Host(`${APP_DOMAIN_2:-${APP_DOMAIN:-localhost}}`)
       - traefik.http.routers.ai-theatre.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
       - traefik.http.routers.ai-theatre.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
       - traefik.http.services.ai-theatre.loadbalancer.server.port=8787

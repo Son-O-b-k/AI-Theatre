@@ -44,7 +44,7 @@ docker compose up -d --build                                     # http://localh
   `db`) and connects with `DATABASE_URL`, e.g. `postgres://postgres:<password>@pgbouncer:5432/app`.
 - Traefik runs separately on the same machine and serves the app over https. The app joins its Docker
   network (`TRAEFIK_NETWORK`, default `traefik`; create it with `docker network create traefik`) and
-  labels itself for `APP_DOMAIN`; set `TRAEFIK_ENTRYPOINT` and `TRAEFIK_CERTRESOLVER` to your Traefik's
+  labels itself for `APP_DOMAIN` (and `APP_DOMAIN_2`, a second address, if set); set `TRAEFIK_ENTRYPOINT` and `TRAEFIK_CERTRESOLVER` to your Traefik's
   names. Port 8787 is open to the machine itself only. `/healthz` answers `ok`.
 - The admin dashboard is deployed on its own (Vercel) and reaches the app over https.
 - `.github/workflows/deploy.yml` deploys on every push to `pi`: over SSH it clones the repo on the
