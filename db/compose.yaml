@@ -1,0 +1,61 @@
+# Postgres with PgBouncer in front, on a Docker network named "db" that apps join.
+#
+#   cp .env.example .env     # then set POSTGRES_PASSWORD: openssl rand -hex 24
+#   docker compose up -d
+#
+# Apps on the "db" network connect through PgBouncer:
+#   postgres://<POSTGRES_USER>:<POSTGRES_PASSWORD>@pgbouncer:5432/<database>
+# or straight to Postgres at postgres:5432 (for migrations or tools that need a session).
+#
+# Nothing here is reachable from the internet: the ports below are open to this machine only
+# (Docker would otherwise publish them past ufw).
+
+name: db
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (openssl rand -hex 24)}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.26.1-p0
+    container_name: pgbouncer
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      # No DB_NAME: PgBouncer passes on whichever database a client asks for.
+      DB_USER: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      # Postgres 17 stores passwords as scram-sha-256; the image's default (md5) can't log in.
+      AUTH_TYPE: scram-sha-256
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: 500
+      DEFAULT_POOL_SIZE: 20
+      RESERVE_POOL_SIZE: 5
+    ports:
+      - "127.0.0.1:6432:5432"
+
+networks:
+  default:
+    # A fixed name, so other projects can join it as an external network called "db".
+    name: db
+
+volumes:
+  postgres_data:
