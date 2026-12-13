@@ -101,6 +101,9 @@ export async function payWithPi(plan: 'creator' | 'pro', interval: Interval): Pr
     const { outcome, billing } = await api.piResume((earlier as PiPaymentDTO).identifier)
     // The earlier payment had been sent and is now complete: that was the purchase.
     if (outcome === 'completed') return billing
+    // Approved but never sent: Pi lets only the payer cancel it, and allows one open payment at a time.
+    if (outcome === 'open')
+      throw new Error('Pi still has an unfinished payment of yours from earlier, which was never sent, and allows only one at a time. Cancel it in Pi, then try again.')
   }
   const amount = PLANS[plan].piPrice![interval]
   return new Promise((resolve, reject) => {

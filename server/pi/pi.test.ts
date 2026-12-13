@@ -43,6 +43,8 @@ function fakePi() {
     },
     cancel: async (id) => {
       calls.cancel.push(id)
+      // As Pi answers: an app may not cancel a payment the payer started once it has approved it.
+      if (payments.get(id)!.status.developer_approved) throw new Error('403 You are not allowed to cancel this payment (you may only cancel app-to-user payments)')
       payments.get(id)!.status.cancelled = true
       return structuredClone(payments.get(id)!)
     },
@@ -178,15 +180,17 @@ describe('Pi', () => {
     await assert.rejects(approvePayment(db, pi.api, ada, 'p1'), /arranged with us directly/)
   })
 
-  test('a payment left half-way is finished at the next sign-in; one never sent is cancelled so it does not block the next', async () => {
+  test('a payment left half-way is finished at the next sign-in; one never sent stays open until the payer cancels it, as Pi allows no other way', async () => {
     pi.create('sent', 150, { plan: 'creator', interval: 'year' })
     await approvePayment(db, pi.api, ada, 'sent')
     pi.send('sent')
     pi.create('unsent', 15, { plan: 'creator', interval: 'month' })
     await approvePayment(db, pi.api, ada, 'unsent')
 
-    assert.equal(await resumePayment(db, pi.api, ada, 'unsent'), 'cancelled')
+    assert.equal(await resumePayment(db, pi.api, ada, 'unsent'), 'open', 'Pi refuses to cancel it for her')
     assert.deepEqual(pi.calls.cancel, ['unsent'])
+    pi.payments.get('unsent')!.status.user_cancelled = true
+    assert.equal(await resumePayment(db, pi.api, ada, 'unsent'), 'already cancelled', 'once she cancels it in Pi')
     assert.equal((await billing.summary(ada.workspaceId)).plan, 'free')
     assert.equal(await resumePayment(db, pi.api, ada, 'sent'), 'completed')
     assert.equal(await resumePayment(db, pi.api, ada, 'sent'), 'already completed')
@@ -195,7 +199,7 @@ describe('Pi', () => {
 
     pi.create('theirs', 15, { plan: 'creator', interval: 'month' }, 'uid-someone-else')
     await assert.rejects(resumePayment(db, pi.api, ada, 'theirs'), /someone else/)
-    assert.deepEqual(pi.calls.cancel, ['unsent'], 'not cancelled on their behalf')
+    assert.deepEqual(pi.calls.cancel, ['unsent'], 'not even tried on their behalf')
   })
 
   test('an admin settles payments by id from what Pi says, even one we never recorded, and sees them listed', async () => {
@@ -208,7 +212,8 @@ describe('Pi', () => {
 
     pi.create('stuck', 15, { plan: 'creator', interval: 'month' })
     await approvePayment(db, pi.api, ada, 'stuck')
-    assert.equal((await settlePayment(db, pi.api, 'stuck')).outcome, 'cancelled')
+    assert.equal((await settlePayment(db, pi.api, 'stuck')).outcome, 'open')
+    pi.payments.get('stuck')!.status.user_cancelled = true
     assert.equal((await settlePayment(db, pi.api, 'stuck')).outcome, 'already cancelled')
 
     pi.create('stranger', 15, { plan: 'creator', interval: 'month' }, 'uid-never-signed-in')

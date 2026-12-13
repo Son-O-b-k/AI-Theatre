@@ -7,8 +7,8 @@
 //   3. Pi asks our server to complete it with the transaction id            → completePayment
 // The plan is granted only once Pi has verified the transaction and accepted the completion.
 // A payment left half-way is offered again at the next sign-in → resumePayment: finished if it was
-// sent, cancelled with Pi if not (Pi lets a person have only one open payment, so an abandoned one
-// would block the next). Admins settle the same way from the dashboard → settlePayment
+// sent, cancelled with Pi if not and Pi allows it (Pi lets a person have only one open payment, so an
+// abandoned one would block the next; once approved, only the payer can cancel it). Admins settle the same way from the dashboard → settlePayment
 
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
@@ -136,9 +136,13 @@ export async function completePayment(db: Db, pi: PiApi, account: Payer, payment
   })
 }
 
-export type Settled = 'completed' | 'cancelled' | 'already completed' | 'already cancelled'
+/**
+ * `open`: approved but never sent, and Pi lets only the payer cancel a payment they started, so it
+ * stays open until they cancel it in Pi or Pi lets it lapse.
+ */
+export type Settled = 'completed' | 'cancelled' | 'already completed' | 'already cancelled' | 'open'
 
-/** Finishes a payment that was sent; cancels one that never was. Shared by people and admins. */
+/** Finishes a payment that was sent; cancels one that never was, where Pi allows. Shared by people and admins. */
 async function settle(db: Db, pi: PiApi, payer: Payer, payment: PiPayment): Promise<Settled> {
   const id = payment.identifier
   // Payments recorded before memos were kept get theirs whenever Pi is asked about them again.
@@ -150,7 +154,8 @@ async function settle(db: Db, pi: PiApi, payer: Payer, payment: PiPayment): Prom
     return 'already cancelled'
   }
   if (!payment.transaction) {
-    await pi.cancel(id)
+    // Pi refuses once we have approved it (only the payer may cancel then); it stays open.
+    if (!(await pi.cancel(id).then(() => true, () => false))) return 'open'
     await db.run("UPDATE pi_payments SET status = 'cancelled' WHERE id = ? AND status = 'approved'", id)
     return 'cancelled'
   }

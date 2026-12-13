@@ -128,7 +128,7 @@ export const api = {
   piApprove: (paymentId: string) => call<void>('/api/pi/payments/approve', json('POST', { paymentId })),
   piComplete: (paymentId: string, txid: string) => call<BillingSummary>('/api/pi/payments/complete', json('POST', { paymentId, txid })),
   piResume: (paymentId: string) =>
-    call<{ outcome: 'completed' | 'cancelled' | 'already completed' | 'already cancelled'; billing: BillingSummary }>('/api/pi/payments/resume', json('POST', { paymentId })),
+    call<{ outcome: 'completed' | 'cancelled' | 'already completed' | 'already cancelled' | 'open'; billing: BillingSummary }>('/api/pi/payments/resume', json('POST', { paymentId })),
 
   providers: () => call<ProviderInfo[]>('/api/providers'),
   projects: () => call<ProjectSummary[]>('/api/projects'),
