@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { testLimits } from '../billing/testLimits'
 import { z } from 'zod'
 import type { PiConfig } from '../../shared/protocol'
 import { approvePayment, completePayment, resumePayment } from '../pi/payments'
@@ -12,7 +13,7 @@ export function piRoutes({ db, billing, pi }: Deps) {
   const app = new Hono<AppEnv>()
   const signedIn = requireAccount(db)
 
-  app.get('/config', (c) => c.json<PiConfig>({ sandbox: process.env.PI_SANDBOX === 'true', emailLogin: emailLoginEnabled() }))
+  app.get('/config', (c) => c.json<PiConfig>({ sandbox: process.env.PI_SANDBOX === 'true', emailLogin: emailLoginEnabled(), testLimits: testLimits() }))
 
   app.post('/payments/approve', signedIn, requireOwner, async (c) => {
     await approvePayment(db, pi, c.var.account, PaymentId.parse(await c.req.json()).paymentId)

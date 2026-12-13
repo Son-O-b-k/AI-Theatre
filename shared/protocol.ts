@@ -37,6 +37,8 @@ export interface PiConfig {
   sandbox: boolean
   /** Email and password sign-in, off unless EMAIL_LOGIN=true (Pi apps sign in with Pi only). */
   emailLogin: boolean
+  /** Set on a test copy, whose limits are lower than the plans say. */
+  testLimits: TestLimits | null
 }
 
 export interface ProjectSummary {

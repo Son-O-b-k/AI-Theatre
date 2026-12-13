@@ -91,6 +91,15 @@ if (process.env.NODE_ENV === 'production') {
     if (c.req.path.endsWith('.m4a')) c.res.headers.set('Content-Type', 'audio/mp4')
     c.res.headers.set('Cache-Control', 'public, max-age=31536000, immutable')
   })
+  // The page is checked with the server every time, so a deploy reaches people on their next visit
+  // (Pi Browser otherwise keeps an old page, with old code, for hours). The code it loads is named
+  // by its content, so that can be kept for good.
+  app.use('*', async (c, next) => {
+    await next()
+    if (c.res.status >= 400 || c.req.path.startsWith('/api/')) return
+    if (c.res.headers.get('Content-Type')?.startsWith('text/html')) c.res.headers.set('Cache-Control', 'no-cache')
+    else if (c.req.path.startsWith('/assets/')) c.res.headers.set('Cache-Control', 'public, max-age=31536000, immutable')
+  })
   app.use('/*', serveStatic({ root: './dist' }))
   // The page decides between the landing page and the app from the path.
   app.get('*', serveStatic({ path: './dist/index.html' }))
