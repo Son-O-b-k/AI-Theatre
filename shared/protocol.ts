@@ -61,6 +61,14 @@ export interface SpeechClip {
 }
 
 /** `GET /api/billing`: the workspace's plan, allowance and subscription. */
+/** Limits of a test copy (Pi Testnet), where plans cost nothing real; null everywhere else. */
+export interface TestLimits {
+  /** Lessons a month on any plan. */
+  lessons: number | null
+  /** Chapters in a video or LMS package. */
+  exportChapters: number | null
+}
+
 export interface BillingSummary {
   plan: PlanId
   tokenAllowance: number
@@ -72,6 +80,8 @@ export interface BillingSummary {
   canGenerateOwnKey: boolean
   /** What the plan unlocks beyond lessons and seats. */
   features: Feature[]
+  /** Set on a test copy, whose limits are lower than the plans say. */
+  testLimits: TestLimits | null
   subscription: {
     plan: PlanId
     interval: Interval

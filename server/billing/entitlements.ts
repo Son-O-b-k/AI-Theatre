@@ -2,6 +2,7 @@
 
 import { LESSON_TOKENS, PLAN_ORDER, PLANS, type Feature, type PlanId } from '../../shared/plans'
 import type { Subscription } from './repo'
+import { testLimits } from './testLimits'
 
 /** Statuses that keep paid access. `past_due` is the provider's retry window: a grace period. */
 const ENTITLED = new Set(['trialing', 'active', 'past_due'])
@@ -45,9 +46,12 @@ export interface Entitlements {
 }
 
 export function entitlements(plan: PlanId, tokensUsed: number, ownKeyTokensUsed = 0): Entitlements {
-  const tokenAllowance = PLANS[plan].lessons * LESSON_TOKENS
+  // A test copy caps every plan (./testLimits.ts).
+  const cap = testLimits()?.lessons ?? null
+  const capped = (lessons: number) => (cap === null ? lessons : Math.min(lessons, cap))
+  const tokenAllowance = capped(PLANS[plan].lessons) * LESSON_TOKENS
   const ownLessons = PLANS[plan].ownKeyLessons
-  const ownKeyAllowance = ownLessons === null ? null : ownLessons * LESSON_TOKENS
+  const ownKeyAllowance = ownLessons === null ? (cap === null ? null : cap * LESSON_TOKENS) : capped(ownLessons) * LESSON_TOKENS
   return {
     plan,
     tokenAllowance,

@@ -77,7 +77,16 @@ export function PiBillingDialog({ billing, canManage, onChanged, onClose }: Prop
           </Button>
         </div>
 
-        <UsageBar used={billing.tokensUsed / LESSON_TOKENS} allowance={PLANS[billing.plan].lessons} className="mt-5" />
+        <UsageBar used={billing.tokensUsed / LESSON_TOKENS} allowance={billing.tokenAllowance / LESSON_TOKENS} className="mt-5" />
+        {billing.testLimits && (
+          <p className="mt-3 rounded-lg bg-accent/10 px-3 py-2 text-xs leading-relaxed text-dim">
+            <strong className="font-semibold text-ink">This is the test version</strong>, paid in test Pi, so it has lower limits than the plans below:
+            {billing.testLimits.lessons !== null && <> at most {billing.testLimits.lessons} lessons a month on any plan</>}
+            {billing.testLimits.lessons !== null && billing.testLimits.exportChapters !== null && ', and'}
+            {billing.testLimits.exportChapters !== null && <> videos of the first {billing.testLimits.exportChapters === 1 ? 'chapter' : `${billing.testLimits.exportChapters} chapters`} only</>}
+            .
+          </p>
+        )}
 
         <div className="mt-6 flex items-center justify-between gap-4">
           <h3 className="font-medium">Pay with Pi</h3>

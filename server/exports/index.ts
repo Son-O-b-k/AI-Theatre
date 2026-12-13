@@ -17,6 +17,7 @@ import { hasFeature, planFor } from '../features'
 import * as store from '../store'
 import { exportScorm } from './scorm'
 import { exportVideo } from './video'
+import { testLimits } from '../billing/testLimits'
 
 export type ExportKind = ExportStatus['kind']
 
@@ -84,8 +85,10 @@ export class Exports {
     }
     const project = (await store.readProject(workspaceId, projectId)) as Project | null
     if (!project) throw new HTTPException(404, { message: 'Lesson not found' })
-    const chapters = project.outputs.filter((o: Output) => o.scene.version === SCENE_VERSION)
-    if (chapters.length === 0) throw new HTTPException(400, { message: 'This lesson has no chapters to export.' })
+    const all = project.outputs.filter((o: Output) => o.scene.version === SCENE_VERSION)
+    if (all.length === 0) throw new HTTPException(400, { message: 'This lesson has no chapters to export.' })
+    // A test copy exports only the first chapters (../billing/testLimits.ts).
+    const chapters = all.slice(0, testLimits()?.exportChapters ?? undefined)
 
     const id = newId()
     const file = join(exportsDir(workspaceId), `${id}.${EXTENSION[kind]}`)

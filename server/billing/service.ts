@@ -9,6 +9,7 @@ import type { Db } from '../db'
 import { effectivePlan, entitlements, periodStart, type Entitlements } from './entitlements'
 import * as repo from './repo'
 import type { BillingEvent, BillingProvider, ProviderSubscription } from './types'
+import { testLimits } from './testLimits'
 
 export class BillingError extends Error {
   constructor(message: string, readonly status: 400 | 402 | 403 | 404 | 409 = 400) {
@@ -33,6 +34,7 @@ export class Billing {
     const current = await this.entitlements(workspaceId)
     return {
       ...current,
+      testLimits: testLimits(),
       subscription: s && {
         plan: s.plan,
         interval: s.interval,
