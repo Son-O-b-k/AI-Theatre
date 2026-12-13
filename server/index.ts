@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
+import { csrf } from 'hono/csrf'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { ZodError } from 'zod'
@@ -54,6 +55,10 @@ await exports.recover()
 sweepClipsDaily(db)
 
 const app = new Hono()
+// The session cookie is cross-site, because Pi Browser shows the app in a frame on Pi's page
+// (routes/auth.ts). So a form on another site could send it: refuse form posts from anywhere but
+// this site. Other requests from another site need the browser's permission, which is never given.
+app.use('/api/*', csrf({ origin: (origin, c) => URL.canParse(origin) && new URL(origin).host === c.req.header('host') }))
 // For load balancers and the container's health check: the server is up and answering.
 app.get('/healthz', (c) => c.text('ok'))
 // Pi Developer Portal domain check: the key it shows, served as a plain text file.

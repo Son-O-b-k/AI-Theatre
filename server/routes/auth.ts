@@ -35,10 +35,13 @@ const Token = z.object({ token: z.string().min(10).max(200) })
 export const emailLoginEnabled = () => process.env.EMAIL_LOGIN === 'true'
 
 /**
- * Pi's sandbox shows the app inside an iframe on sandbox.minepi.com, where a normal session cookie is
- * not sent. There the cookie is cross-site and partitioned (it needs HTTPS, or localhost).
+ * Pi Browser shows the app inside a frame on Pi's own page (and Pi's sandbox on sandbox.minepi.com),
+ * where a normal session cookie is not kept: signing in worked, then the app forgot it. So in
+ * production, and in the sandbox, the cookie is cross-site and partitioned (it needs HTTPS, or
+ * localhost). Form posts from other sites are refused (server/index.ts).
  */
-const inSandbox = () => process.env.PI_SANDBOX === 'true'
+const framed = () => process.env.PI_SANDBOX === 'true' || process.env.NODE_ENV === 'production'
+const FRAMED_COOKIE = { sameSite: 'None' as const, secure: true, partitioned: true }
 
 export function authRoutes({ db, billing, mailer, pi }: Deps) {
   const app = new Hono<AppEnv>()
@@ -57,7 +60,7 @@ export function authRoutes({ db, billing, mailer, pi }: Deps) {
     const { token, expires } = await createSession(db, account.userId, workspaceId)
     setCookie(c, SESSION_COOKIE, token, {
       httpOnly: true,
-      ...(inSandbox() ? { sameSite: 'None' as const, secure: true, partitioned: true } : { sameSite: 'Lax' as const, secure: process.env.NODE_ENV === 'production' }),
+      ...(framed() ? FRAMED_COOKIE : { sameSite: 'Lax' as const }),
       path: '/',
       expires,
     })
@@ -97,7 +100,7 @@ export function authRoutes({ db, billing, mailer, pi }: Deps) {
   app.post('/logout', async (c) => {
     const token = getCookie(c, SESSION_COOKIE)
     if (token) await endSession(db, token)
-    deleteCookie(c, SESSION_COOKIE, { path: '/', ...(inSandbox() ? { sameSite: 'None' as const, secure: true, partitioned: true } : {}) })
+    deleteCookie(c, SESSION_COOKIE, { path: '/', ...(framed() ? FRAMED_COOKIE : {}) })
     return c.body(null, 204)
   })
 
