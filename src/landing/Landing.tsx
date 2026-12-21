@@ -65,7 +65,7 @@ const FAQ = [
   ],
   [
     'How do I share or reuse a lesson?',
-    'Share a link or embed it on your website (Creator and up), download it as an MP4 video with captions, or, on Teams, export it as a SCORM course for your learning system.',
+    'Share a link or embed it on your website, download it as an MP4 video with captions, or, on Teams, export it as a SCORM course for your learning system.',
   ],
   ['Who owns the lessons I make?', 'You do. You can export any lesson, as a video or as a project file, at any time.'],
   ['Can I use my own AI model?', 'Yes. It works with OpenAI-compatible APIs, Anthropic, and Ollama, including models running on your own servers.'],

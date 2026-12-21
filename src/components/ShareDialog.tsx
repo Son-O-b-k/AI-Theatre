@@ -10,7 +10,7 @@ interface Props {
   projectId: string
   /** The lesson's shape, so the embed code makes a frame that fits it. */
   format: Format
-  /** Sharing is part of Creator and up; otherwise the dialog offers the plans. */
+  /** Sharing is on every plan; `allowed` stays for a plan that might leave it out, when the dialog offers the plans. */
   allowed: boolean
   onSeePlans(): void
   onClose(): void
