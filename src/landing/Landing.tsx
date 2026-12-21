@@ -147,6 +147,7 @@ function Header() {
           <a href="#how" className="hover:text-ink">How it works</a>
           <a href="#who" className="hover:text-ink">Who it’s for</a>
           <a href="#pricing" className="hover:text-ink">Pricing</a>
+          <a href="/library" className="hover:text-ink">Library</a>
         </nav>
         <span className="flex-1 md:hidden" />
         <a href={APP} className="text-sm font-medium text-dim hover:text-ink max-sm:hidden">
@@ -293,6 +294,9 @@ function Footer() {
     <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-10 text-sm text-faint sm:px-6">
       <Logo className="text-ink" />
       <nav className="flex gap-6">
+        <a href="/library" className="hover:text-ink">
+          Library
+        </a>
         <a href="/privacy" className="hover:text-ink">
           Privacy
         </a>

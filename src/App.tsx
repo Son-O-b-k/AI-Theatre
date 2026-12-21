@@ -644,6 +644,8 @@ export function App({ account, onAccountChange, onSignOut, initialNotice, initia
         <ShareDialog
           projectId={project.id}
           format={currentFormat}
+          // Pi users are known by their username; never offer an email address as a public name.
+          defaultAuthor={account.pi ? account.name : ''}
           allowed={billing.features.includes('shareLinks')}
           onSeePlans={() => {
             setShareOpen(false)

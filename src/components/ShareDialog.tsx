@@ -1,5 +1,6 @@
-import { ExternalLink, Loader2 } from 'lucide-react'
+import { ExternalLink, Library, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { LIBRARY_TOPIC_IDS, LIBRARY_TOPICS, type LibraryListing, type LibraryTopic } from '../../shared/library'
 import type { Share } from '../../shared/protocol'
 import { api } from '../api'
 import type { Format } from '../scene/schema'
@@ -12,6 +13,8 @@ interface Props {
   format: Format
   /** Sharing is on every plan; `allowed` stays for a plan that might leave it out, when the dialog offers the plans. */
   allowed: boolean
+  /** The name offered for the library, before the maker types their own. */
+  defaultAuthor?: string
   onSeePlans(): void
   onClose(): void
 }
@@ -23,7 +26,7 @@ const EMBED_SIZE: Record<Format, { width: number; height: number }> = {
   square: { width: 600, height: 650 },
 }
 
-export function ShareDialog({ projectId, format, allowed, onSeePlans, onClose }: Props) {
+export function ShareDialog({ projectId, format, allowed, defaultAuthor = '', onSeePlans, onClose }: Props) {
   const [share, setShare] = useState<Share | null | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -84,7 +87,92 @@ export function ShareDialog({ projectId, format, allowed, onSeePlans, onClose }:
           </div>
         </div>
       )}
+      {allowed && share !== undefined && <LibrarySection key={share?.id ?? 'none'} projectId={projectId} defaultAuthor={defaultAuthor} onShared={() => api.shareFor(projectId).then(setShare)} />}
       {error && <p className="mt-3 text-sm text-danger">{error}</p>}
     </Dialog>
+  )
+}
+
+/** Publishing to the public library: a topic and the name to show; listed straight away. */
+function LibrarySection({ projectId, defaultAuthor, onShared }: { projectId: string; defaultAuthor: string; onShared(): void }) {
+  const [listing, setListing] = useState<LibraryListing | null | undefined>(undefined)
+  const [topic, setTopic] = useState<LibraryTopic | ''>('')
+  const [author, setAuthor] = useState(defaultAuthor)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    api.libraryListing(projectId).then((found) => {
+      setListing(found)
+      if (found) (setTopic(found.topic), setAuthor(found.author))
+    }, () => setListing(null))
+  }, [projectId])
+
+  const run = async (action: () => Promise<LibraryListing | null>) => {
+    setBusy(true)
+    setError(null)
+    try {
+      setListing(await action())
+      onShared()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (listing === undefined) return null
+  return (
+    <section className="mt-6 border-t border-line pt-5">
+      <h3 className="flex items-center gap-2 text-sm font-semibold">
+        <Library className="size-4 text-accent" /> Lesson library
+      </h3>
+      <p className="mt-1 text-sm text-dim">
+        {listing
+          ? listing.hidden
+            ? 'This lesson is hidden from the library while it is looked at, after viewers reported it.'
+            : 'This lesson is in the library, where anyone can find, watch and like it.'
+          : 'Publish it so anyone can find it in the library. It is listed straight away, with the name you choose.'}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <select
+          value={topic}
+          onChange={(e) => setTopic(e.target.value as LibraryTopic)}
+          aria-label="Topic"
+          className="h-8 rounded-lg border border-line bg-raised px-2 text-sm"
+        >
+          <option value="" disabled>
+            Choose a topic
+          </option>
+          {LIBRARY_TOPIC_IDS.map((id) => (
+            <option key={id} value={id}>
+              {LIBRARY_TOPICS[id]}
+            </option>
+          ))}
+        </select>
+        <input
+          value={author}
+          onChange={(e) => setAuthor(e.target.value)}
+          maxLength={40}
+          placeholder="Your name (optional)"
+          aria-label="Name to show"
+          className="h-8 min-w-0 flex-1 rounded-lg border border-line bg-raised px-2 text-sm"
+        />
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button variant="primary" size="sm" disabled={busy || !topic} onClick={() => run(() => api.publishToLibrary(projectId, topic as LibraryTopic, author))}>
+          {busy && <Loader2 className="size-3.5 animate-spin" />} {listing ? 'Save' : 'Publish to the library'}
+        </Button>
+        {listing && (
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => run(async () => (await api.unpublishFromLibrary(listing.id), null))}>
+            Unpublish
+          </Button>
+        )}
+        <a href="/library" className="ml-auto text-xs text-faint hover:text-ink">
+          See the library
+        </a>
+      </div>
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
+    </section>
   )
 }

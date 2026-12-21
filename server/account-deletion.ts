@@ -3,7 +3,7 @@
 // Pi: payment records are kept, anonymous (the user and workspace rows they point at are emptied,
 // not removed).
 //
-// What goes: the user, their sessions, links and review, and every workspace they own alone, with
+// What goes: the user, their sessions, links, review and library lessons, likes and reports, and every workspace they own alone, with
 // that workspace's lessons, exports, brand, keys, usage and billing records, rows and files both.
 // Workspaces they were invited into stay; they simply leave them.
 //
@@ -25,6 +25,7 @@ import { sweepClips } from './clips'
 import { effectivePlan } from './billing/entitlements'
 import { subscriptionFor } from './billing/repo'
 import type { Db } from './db'
+import { forgetUser } from './library'
 import { ssoFor } from './sso'
 
 const SAFE_ID = /^[\w-]{1,64}$/
@@ -111,6 +112,8 @@ export async function deleteAccount(db: Db, userId: string): Promise<DeletionPla
   const plan = await db.transaction(async (tx) => {
     // Checked again inside the transaction: a member may have joined since the person was asked.
     const plan = await deletionPlan(tx, userId)
+    // Out of the library: what they published, and everything in the workspaces that go.
+    await forgetUser(tx, userId, plan.workspaces.map((w) => w.id))
     for (const { id } of plan.workspaces) {
       // Sessions of anyone else pointing at the workspace fall back to their own (none should remain).
       await tx.run('UPDATE sessions SET workspace_id = NULL WHERE workspace_id = ?', id)

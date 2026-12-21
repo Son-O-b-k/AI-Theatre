@@ -23,6 +23,7 @@ import { templates } from '../email/templates'
 import { describeProvider } from '../providers'
 import { paymentsForAdmin, settlePayment } from '../pi/payments'
 import { deleteLegalDocument, Lang, LEGAL_KINDS, legalDocument, LegalInput, legalOverview, LegalSettingsInput, saveLegalDocument, saveLegalSettings } from '../legal'
+import { libraryForAdmin, moderateLesson } from '../library'
 import { moderateReview, REVIEW_STATUSES, reviewsForAdmin } from '../reviews'
 import type { Deps } from '../routes/context'
 import * as store from '../store'
@@ -204,6 +205,7 @@ export function adminRoutes(deps: Deps, config: AdminApiConfig | null) {
       pendingReviews: await count("SELECT COUNT(*) AS n FROM reviews WHERE status = 'pending'"),
       // Approved but not finished after 10 minutes: the person probably closed the app half-way.
       openPiPayments: await count(`SELECT COUNT(*) AS n FROM pi_payments WHERE status = 'approved' AND created_at < '${new Date(Date.now() - 10 * 60_000).toISOString()}'`),
+      reportedLessons: await count('SELECT COUNT(*) AS n FROM library_lessons l WHERE EXISTS (SELECT 1 FROM library_reports r WHERE r.share_id = l.share_id)'),
       jobsLast24h: Object.fromEntries(jobs.map((j) => [j.status, Number(j.n)])),
       plans: Object.values(PLANS).map((p) => ({ id: p.id, name: p.name })),
     })
@@ -315,6 +317,23 @@ export function adminRoutes(deps: Deps, config: AdminApiConfig | null) {
     await audit(db, c, 'payment.settle', userId, { payment: id, outcome })
     return c.json({ outcome })
   })
+  // ── Lesson library ──────────────────────────────────────────────────────
+
+  app.get('/library', async (c) => {
+    const status = z.enum(['visible', 'hidden', 'reported']).nullable().catch(null).parse(c.req.query('status') ?? null)
+    const limit = z.coerce.number().int().min(1).max(100).catch(50).parse(c.req.query('limit'))
+    const offset = z.coerce.number().int().min(0).catch(0).parse(c.req.query('offset'))
+    return c.json(await libraryForAdmin(db, status, limit, offset))
+  })
+
+  for (const [path, hide] of [['hide', true], ['show', false]] as const) {
+    app.post(`/library/:id/${path}`, async (c) => {
+      const id = Id.parse(c.req.param('id'))
+      const { userId } = await moderateLesson(db, id, hide, c.var.actor)
+      await audit(db, c, `library.${path}`, userId, { lesson: id })
+      return c.json({ id, hidden: hide })
+    })
+  }
 
   // ── Privacy policy and terms ────────────────────────────────────────────
 

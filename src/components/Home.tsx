@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen } from 'lucide-react'
+import { ArrowRight, BookOpen, Library } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { ProjectSummary } from '../../shared/protocol'
 import type { Mode } from '../hooks/useGenerator'
@@ -109,6 +109,20 @@ export function Home({ toolbar, recent, busy, status, warnings, language, format
             </div>
           </section>
         )}
+
+        <a
+          href="/library"
+          className="group mt-8 flex items-center gap-3 rounded-xl border border-line bg-raised p-3.5 transition hover:border-line-strong"
+        >
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent/15 text-accent">
+            <Library className="size-4" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium">Browse the lesson library</span>
+            <span className="block text-xs text-faint">Watch lessons other people made and shared</span>
+          </span>
+          <ArrowRight className="size-4 text-faint transition group-hover:translate-x-0.5 group-hover:text-ink" />
+        </a>
       </div>
     </div>
   )
