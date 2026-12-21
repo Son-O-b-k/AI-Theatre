@@ -1,4 +1,4 @@
-// Public share links for lessons (Creator and up). A link shows the lesson's chapters only: never
+// Public share links for lessons (every plan). A link shows the lesson's chapters only: never
 // its prompts or history. It stops working when revoked, or if the plan no longer includes sharing.
 
 import { randomBytes } from 'node:crypto'

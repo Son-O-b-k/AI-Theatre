@@ -35,7 +35,7 @@ The free plan costs nothing. Paid plans are paid in Pi, inside Pi Browser, at th
 
 If you move up to a higher plan while you still have time on a lower one, the higher plan starts straight away and the days you had left are converted into days of the higher plan, in proportion to the two plans' prices. You can't move down to a lower plan while a higher one is running: choose it when the current one ends.
 
-When your paid time ends, your lessons stay yours and you can keep watching and editing them, and videos you already exported can still be downloaded. What the free plan doesn't include stops: links you shared stop working, and you can't make new videos. Pay again and they work again.
+When your paid time ends, your lessons stay yours: you can keep watching, editing and sharing them, links you shared keep working, and videos you already exported can still be downloaded. You can't make new videos until you pay again.
 
 If you delete your account while you still have paid time, that time ends with it and is not refunded.
 

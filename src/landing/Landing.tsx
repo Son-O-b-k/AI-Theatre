@@ -63,7 +63,7 @@ const FAQ = [
   ],
   [
     'How do I share or reuse a lesson?',
-    'Share a link or embed it on your website (Creator and up), or download it as an MP4 video with captions.',
+    'Share a link or embed it on your website, on any plan, or download it as an MP4 video with captions (Creator and up).',
   ],
   ['Who owns the lessons I make?', 'You do. You can export any lesson, as a video or as a project file, at any time.'],
   ['Can I use my own AI model?', 'Yes. Add a key from OpenAI, Anthropic, Gemini, OpenRouter or Groq, or your own Ollama server. Lessons on it don’t use your plan’s lessons.'],

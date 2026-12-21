@@ -43,7 +43,7 @@ describe('billing', () => {
 
   test('a new workspace is on Free and stops generating when its allowance is used', async () => {
     assert.equal((await billing.entitlements(account.workspaceId)).plan, 'free')
-    assert.deepEqual((await billing.entitlements(account.workspaceId)).features, ['ownProviders'])
+    assert.deepEqual((await billing.entitlements(account.workspaceId)).features, ['ownProviders', 'shareLinks'])
     await billing.recordUsage(account.workspaceId, 'chat', 5 * LESSON_TOKENS)
     assert.equal((await billing.entitlements(account.workspaceId)).canGenerate, false)
     assert.equal((await billing.entitlements(account.workspaceId)).canGenerateOwnKey, true, 'their own key still works')

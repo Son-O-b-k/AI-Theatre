@@ -41,8 +41,8 @@ export interface Plan {
 export const LESSON_TOKENS = 20_000
 
 // Every plan may bring its own AI key; what differs is how many lessons it may make with it.
-const FREE: Feature[] = ['ownProviders']
-const CREATOR: Feature[] = [...FREE, 'shareLinks', 'videoExport']
+const FREE: Feature[] = ['ownProviders', 'shareLinks']
+const CREATOR: Feature[] = [...FREE, 'videoExport']
 const PRO: Feature[] = [...CREATOR, 'premiumVoices', 'branding']
 const TEAMS: Feature[] = [...PRO, 'scorm', 'sso']
 
@@ -58,7 +58,7 @@ export const PLANS: Record<PlanId, Plan> = {
     seats: 1,
     allows: FREE,
     selfServe: false,
-    features: ['5 lessons a month', 'Natural recorded voices', 'Watch and edit in the app', 'Or 20 a month with your own AI key'],
+    features: ['5 lessons a month', 'Natural recorded voices', 'Watch, edit and share links', 'Or 20 a month with your own AI key'],
   },
   creator: {
     id: 'creator',
@@ -71,7 +71,7 @@ export const PLANS: Record<PlanId, Plan> = {
     seats: 1,
     allows: CREATOR,
     selfServe: true,
-    features: ['30 lessons a month', 'Everything in Free', 'Share links and embeds', 'MP4 video export with captions', '150 more a month with your own AI key'],
+    features: ['30 lessons a month', 'Everything in Free', 'MP4 video export with captions', '150 more a month with your own AI key'],
   },
   pro: {
     id: 'pro',

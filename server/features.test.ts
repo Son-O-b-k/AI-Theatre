@@ -72,10 +72,9 @@ describe('plan features', () => {
 
   afterEach(() => db.close())
 
-  test('a shared lesson shows its chapters, not its prompts, and stops when revoked or the plan ends', async () => {
+  test('anyone on any plan shares a lesson: its chapters, not its prompts, until the link is revoked', async () => {
     const project: Project = { id: 'p1', name: 'How models read', createdAt: '', updatedAt: '', outputs: [chapter()] }
     await store.writeProject(owner.workspaceId, 'p1', project)
-    await setManualPlan(db, owner.workspaceId, 'creator', null, inAYear())
 
     const share = await shareProject(db, owner, 'p1')
     assert.equal((await shareProject(db, owner, 'p1')).id, share.id, 'one link per lesson')
@@ -84,9 +83,9 @@ describe('plan features', () => {
     assert.equal(lesson.chapters.length, 1)
     assert.ok(!JSON.stringify(lesson).includes('secret prompt'))
 
-    await setManualPlan(db, owner.workspaceId, 'free', null, inAYear())
-    await assert.rejects(sharedLesson(db, billing, share.id), /no longer shared/)
     await setManualPlan(db, owner.workspaceId, 'creator', null, inAYear())
+    await setManualPlan(db, owner.workspaceId, 'free', null, inAYear())
+    assert.equal((await sharedLesson(db, billing, share.id)).title, 'How models read', 'still shared after a paid plan ends')
     await revokeShare(db, owner.workspaceId, share.id)
     await assert.rejects(sharedLesson(db, billing, share.id), /no longer shared/)
   })
