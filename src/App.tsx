@@ -305,7 +305,7 @@ export function App({ account, onAccountChange, onSignOut, initialNotice, initia
       : 'No chapters yet'
 
   const sidebarToggle = layout.sidebar !== 'inline' && (
-    <Button variant="ghost" size="icon" onClick={layout.toggleSidebar} aria-label="Show library">
+    <Button variant="ghost" size="icon" onClick={layout.toggleSidebar} aria-label="Show your lessons">
       <PanelLeftOpen className="size-[18px]" />
     </Button>
   )

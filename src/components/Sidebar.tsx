@@ -1,4 +1,4 @@
-import { BookOpen, ChevronsUpDown, Cpu, Download, KeyRound, LifeBuoy, LogOut, MoreHorizontal, PanelLeftClose, Plus, Sparkles, Trash2, Upload, UserCog, Users } from 'lucide-react'
+import { BookOpen, ChevronsUpDown, Cpu, Download, KeyRound, Library, LifeBuoy, LogOut, MoreHorizontal, PanelLeftClose, Plus, Sparkles, Trash2, Upload, UserCog, Users } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
 import { LESSON_TOKENS, PLANS } from '../../shared/plans'
 import type { AccountInfo, ModelTarget, ProjectSummary, ProviderInfo } from '../../shared/protocol'
@@ -53,7 +53,7 @@ export function Sidebar({ account, onOpenAccount, onOpenBilling, onOpenTeam, onA
         <button onClick={onHome} className="flex h-full flex-1 cursor-pointer items-center gap-2.5 px-4 text-left">
           <Logo />
         </button>
-        <Button variant="ghost" size="icon-sm" onClick={onCollapse} aria-label="Hide library">
+        <Button variant="ghost" size="icon-sm" onClick={onCollapse} aria-label="Hide your lessons">
           <PanelLeftClose className="size-4" />
         </Button>
       </div>
@@ -62,10 +62,16 @@ export function Sidebar({ account, onOpenAccount, onOpenBilling, onOpenTeam, onA
         <Button variant="secondary" className="w-full" onClick={onHome}>
           <Plus className="size-4" /> New lesson
         </Button>
+        <a
+          href="/library"
+          className="mt-1 flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-dim transition hover:bg-tint hover:text-ink"
+        >
+          <Library className="size-4" /> Lesson library
+        </a>
       </div>
 
       <div className="mt-6 mb-1 flex items-center justify-between pr-2 pl-4">
-        <span className="text-[11px] font-medium tracking-wide text-faint uppercase">Library</span>
+        <span className="text-[11px] font-medium tracking-wide text-faint uppercase">Your lessons</span>
         <Button variant="ghost" size="icon-sm" title="Import a project file" onClick={() => importInput.current?.click()}>
           <Upload className="size-3.5" />
         </Button>
