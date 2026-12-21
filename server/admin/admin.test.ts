@@ -197,6 +197,26 @@ describe('admin API', () => {
     assert.equal(entry.action, 'review.publish')
   })
 
+  test('library lessons are listed by status, hidden or shown again, with the admin recorded', async () => {
+    const ada = await signUp(db, 'ada@example.com', 'a strong password')
+    await db.run(
+      "INSERT INTO library_lessons (share_id, workspace_id, project_id, user_id, title, topic, author, language, format, chapters, published_at) VALUES ('s1', ?, 'p1', ?, 'Light', 'science', 'Ada', 'English', 'landscape', 2, '2026-01-01')",
+      ada.workspaceId,
+      ada.userId,
+    )
+    await db.run("INSERT INTO library_reports (share_id, user_id, reason, created_at) VALUES ('s1', 'someone', 'Wrong facts', '2026-01-02')")
+    assert.equal((await (await call('GET', '/overview').send()).json()).reportedLessons, 1)
+    const reported = await (await call('GET', '/library?status=reported').send()).json()
+    assert.deepEqual([reported.total, reported.lessons[0].title, reported.lessons[0].reasons], [1, 'Light', ['Wrong facts']])
+    assert.deepEqual(await (await call('POST', '/library/s1/hide').send()).json(), { id: 's1', hidden: true })
+    assert.equal((await (await call('GET', '/library?status=hidden').send()).json()).lessons[0].hiddenBy, ACTOR)
+    await call('POST', '/library/s1/show').send()
+    assert.deepEqual((await (await call('GET', '/library').send()).json()).counts, { visible: 1, hidden: 0, reported: 0 })
+    assert.equal((await call('POST', '/library/nope/hide').send()).status, 404)
+    const [entry] = await (await call('GET', `/audit?target=${ada.userId}`).send()).json()
+    assert.equal(entry.action, 'library.show')
+  })
+
   test('the privacy policy and terms are edited in any language, with every change audited', async () => {
     const overview = await (await call('GET', '/legal').send()).json()
     assert.deepEqual(overview.settings, { operator: '', contact: '' })

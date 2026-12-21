@@ -1,3 +1,4 @@
+import type { LibraryLesson, LibraryListing, LibraryPage, LibraryTopic } from '../shared/library'
 import type { Interval } from '../shared/plans'
 import type {
   AccountInfo,
@@ -78,6 +79,17 @@ export const api = {
   shareFor: (projectId: string) => call<Share | null>(`/api/shares?projectId=${encodeURIComponent(projectId)}`),
   share: (projectId: string) => call<Share>('/api/shares', json('POST', { projectId })),
   revokeShare: (id: string) => call<void>(`/api/shares/${id}`, { method: 'DELETE' }),
+
+  libraryListing: (projectId: string) => call<LibraryListing | null>(`/api/library/mine?projectId=${encodeURIComponent(projectId)}`),
+  publishToLibrary: (projectId: string, topic: LibraryTopic, author: string) => call<LibraryListing>('/api/library', json('POST', { projectId, topic, author })),
+  unpublishFromLibrary: (id: string) => call<void>(`/api/library/${id}`, { method: 'DELETE' }),
+  library: (query: { topic?: LibraryTopic; q?: string; sort: 'popular' | 'new'; offset: number }) =>
+    call<LibraryPage>(
+      `/api/library?${new URLSearchParams({ sort: query.sort, offset: String(query.offset), ...(query.topic ? { topic: query.topic } : {}), ...(query.q ? { q: query.q } : {}) })}`,
+    ),
+  libraryLesson: (id: string) => call<LibraryLesson | null>(`/api/library/${id}`),
+  like: (id: string, liked: boolean) => call<LibraryLesson>(`/api/library/${id}/like`, { method: liked ? 'PUT' : 'DELETE' }),
+  reportLesson: (id: string, reason: string) => call<{ hidden: boolean }>(`/api/library/${id}/report`, json('POST', { reason })),
 
   brand: () => call<Brand | null>('/api/brand'),
   saveBrand: (colors: Omit<Brand, 'logo'>) => call<Brand>('/api/brand', json('PUT', colors)),

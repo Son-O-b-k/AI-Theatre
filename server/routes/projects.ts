@@ -3,6 +3,7 @@ import { extname } from 'node:path'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
+import { unpublishProject } from '../library'
 import * as store from '../store'
 import { requireAccount, type AppEnv, type Deps } from './context'
 
@@ -41,6 +42,7 @@ export function projectRoutes({ db }: Deps) {
 
   app.delete('/:id', async (c) => {
     await store.deleteProject(workspace(c), c.req.param('id'))
+    await unpublishProject(db, workspace(c), c.req.param('id'))
     return c.body(null, 204)
   })
 

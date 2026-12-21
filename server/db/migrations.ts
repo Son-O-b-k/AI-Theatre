@@ -266,4 +266,39 @@ export const MIGRATIONS: Migration[] = [
       updated_at TEXT NOT NULL
     );`,
   ),
+  // The public lesson library: lessons published by their makers (each through its share link),
+  // the likes they get, and reports from viewers; enough reports hide one until an admin decides.
+  sql(
+    () => `
+    CREATE TABLE library_lessons (
+      share_id TEXT PRIMARY KEY,
+      workspace_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      topic TEXT NOT NULL,
+      author TEXT NOT NULL DEFAULT '',
+      language TEXT NOT NULL,
+      format TEXT NOT NULL,
+      chapters INTEGER NOT NULL,
+      published_at TEXT NOT NULL,
+      hidden_at TEXT,
+      hidden_by TEXT
+    );
+    CREATE INDEX library_by_date ON library_lessons (hidden_at, published_at);
+    CREATE INDEX library_by_project ON library_lessons (workspace_id, project_id);
+    CREATE TABLE library_likes (
+      share_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (share_id, user_id)
+    );
+    CREATE TABLE library_reports (
+      share_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      reason TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (share_id, user_id)
+    );`,
+  ),
 ]

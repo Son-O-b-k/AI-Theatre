@@ -22,6 +22,7 @@ import { aiRoutes } from './routes/ai'
 import { authRoutes } from './routes/auth'
 import { billingRoutes } from './routes/billing'
 import { exportRoutes } from './routes/exports'
+import { libraryRoutes } from './routes/library'
 import { brandRoutes } from './routes/brand'
 import { jobRoutes } from './routes/jobs'
 import type { Deps } from './routes/context'
@@ -62,6 +63,7 @@ app.route('/api/billing', billingRoutes(deps))
 app.route('/api/team', teamRoutes(deps))
 app.route('/api/brand', brandRoutes(deps))
 app.route('/api/shares', shareRoutes(deps))
+app.route('/api/library', libraryRoutes(deps))
 app.route('/api/jobs', jobRoutes(deps, jobs))
 app.route('/api/sources', sourceRoutes(deps))
 app.route('/api/images', imageRoutes(deps))

@@ -4,6 +4,7 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { requireFeature } from '../features'
+import { unpublishLesson } from '../library'
 import { revokeShare, shareFor, shareProject, sharedAsset, sharedLesson } from '../shares'
 import { requireAccount, type AppEnv, type Deps } from './context'
 
@@ -22,6 +23,8 @@ export function shareRoutes({ db, billing }: Deps) {
 
   app.delete('/:id', signedIn, async (c) => {
     await revokeShare(db, c.var.account.workspaceId, c.req.param('id'))
+    // A stopped link can't be watched, so the lesson leaves the library too.
+    await unpublishLesson(db, c.var.account.workspaceId, c.req.param('id'))
     return c.body(null, 204)
   })
 
