@@ -2,7 +2,7 @@
 // It talks to a payment service only through BillingProvider (./types.ts) and to the database
 // only through ./repo.ts.
 
-import { isUpgrade, PLANS, type Interval, type PlanId } from '../../shared/plans'
+import { isUpgrade, LESSON_TOKENS, PLANS, type Interval, type PlanId } from '../../shared/plans'
 import type { BillingSummary } from '../../shared/protocol'
 import type { Account } from '../accounts'
 import type { Db } from '../db'
@@ -25,7 +25,12 @@ export class Billing {
   async entitlements(workspaceId: string, at = new Date()): Promise<Entitlements> {
     const plan = effectivePlan(await repo.subscriptionFor(this.db, workspaceId), at)
     const since = periodStart(at)
-    return entitlements(plan, await repo.tokensUsedSince(this.db, workspaceId, since), await repo.ownKeyTokensUsedSince(this.db, workspaceId, since))
+    return entitlements(
+      plan,
+      await repo.tokensUsedSince(this.db, workspaceId, since),
+      await repo.ownKeyTokensUsedSince(this.db, workspaceId, since),
+      await repo.extraTokens(this.db, workspaceId),
+    )
   }
 
   async summary(workspaceId: string): Promise<BillingSummary> {
@@ -46,8 +51,20 @@ export class Billing {
     }
   }
 
-  recordUsage(workspaceId: string, kind: string, tokens: number): Promise<void> {
-    return repo.recordUsage(this.db, workspaceId, kind, tokens)
+  /** Counts usage against the month's allowance; what goes past it is taken from the extra credits. */
+  async recordUsage(workspaceId: string, kind: string, tokens: number): Promise<void> {
+    if (kind === repo.OWN_KEY_USAGE) return repo.recordUsage(this.db, workspaceId, kind, tokens)
+    await this.db.transaction(async (tx) => {
+      const { tokenAllowance, tokensUsed } = await new Billing(tx, this.provider).entitlements(workspaceId)
+      const over = tokensUsed + tokens - Math.max(tokenAllowance, tokensUsed)
+      await repo.recordUsage(tx, workspaceId, kind, tokens)
+      if (over > 0) await repo.spendExtraTokens(tx, workspaceId, over)
+    })
+  }
+
+  /** Extra lesson credits for a workspace; `id` makes it count once however often it is retried. */
+  addCredits(workspaceId: string, lessons: number, reason: string, id: string): Promise<boolean> {
+    return repo.grantExtraTokens(this.db, workspaceId, lessons * LESSON_TOKENS, reason, id)
   }
 
   /** Starts a new subscription. Workspaces that already pay change plan instead. */

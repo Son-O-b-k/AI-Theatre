@@ -57,6 +57,8 @@ export interface BillingSummary {
   plan: PlanId
   tokenAllowance: number
   tokensUsed: number
+  /** Extra credits, in tokens: kept until used, and used once the month's allowance is (see LESSON_TOKENS). */
+  extraTokens: number
   canGenerate: boolean
   /** Tokens a month with the workspace's own AI key; null when unlimited. */
   ownKeyAllowance: number | null

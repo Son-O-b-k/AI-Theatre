@@ -292,7 +292,7 @@ function AccountCard({ account, onOpenAccount, onOpenBilling, onOpenTeam, onSwit
           ))}
         </select>
       )}
-      <UsageBar used={billing.tokensUsed / LESSON_TOKENS} allowance={plan.lessons} className="mt-2" />
+      <UsageBar used={billing.tokensUsed / LESSON_TOKENS} allowance={plan.lessons} extra={billing.extraTokens / LESSON_TOKENS} className="mt-2" />
       <div className="mt-3 flex gap-2">
         <Button variant={billing.plan === 'free' ? 'primary' : 'secondary'} size="sm" className="flex-1 justify-center" onClick={onOpenBilling}>
           {billing.plan === 'free' ? 'Upgrade' : `${plan.name} plan`}

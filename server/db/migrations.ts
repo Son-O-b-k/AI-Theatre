@@ -317,4 +317,22 @@ export const MIGRATIONS: Migration[] = [
     );
     CREATE INDEX quiz_answers_by_workspace ON quiz_answers (workspace_id, project_id);`,
   ),
+  // Extra lesson credits a workspace bought (or was given): kept until used, and spent only once the
+  // month's credits are used up. Each grant is kept too, to show where a balance came from.
+  sql(
+    () => `
+    CREATE TABLE credit_balances (
+      workspace_id TEXT PRIMARY KEY,
+      tokens INTEGER NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE credit_grants (
+      id TEXT PRIMARY KEY,
+      workspace_id TEXT NOT NULL,
+      tokens INTEGER NOT NULL,
+      reason TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX credit_grants_by_workspace ON credit_grants (workspace_id, created_at);`,
+  ),
 ]
