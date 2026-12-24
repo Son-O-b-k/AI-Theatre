@@ -2,7 +2,7 @@
 // It works inside Pi Browser (and Pi's sandbox for development); elsewhere the app's public pages
 // still work, and signing in explains where to open it.
 
-import { PLANS, type Interval } from '../shared/plans'
+import { priceOf, type PiPurchase } from '../shared/packs'
 import type { BillingSummary, PiConfig } from '../shared/protocol'
 import { api } from './api'
 
@@ -88,8 +88,8 @@ export async function signInWithPi(): Promise<void> {
   }
 }
 
-/** Pays for a plan in Pi. Resolves with the new billing once the payment is complete; null if cancelled. */
-export async function payWithPi(plan: 'creator' | 'pro', interval: Interval): Promise<BillingSummary | null> {
+/** Pays in Pi for a plan or a pack of credits. Resolves with the new billing once the payment is complete; null if cancelled. */
+export async function payWithPi(purchase: PiPurchase): Promise<BillingSummary | null> {
   const pi = await sdk()
   // Pi only asks for payments after authenticate in this page; signing in again is instant.
   let earlier: PiPaymentDTO | null = null
@@ -105,10 +105,9 @@ export async function payWithPi(plan: 'creator' | 'pro', interval: Interval): Pr
     if (outcome === 'open')
       throw new Error('Pi still has an unfinished payment of yours from earlier, which was never sent, and allows only one at a time. Cancel it in Pi, then try again.')
   }
-  const amount = PLANS[plan].piPrice![interval]
   return new Promise((resolve, reject) => {
     pi.createPayment(
-      { amount, memo: `AI Theatre ${PLANS[plan].name}, one ${interval}`, metadata: { plan, interval } },
+      { ...priceOf(purchase), metadata: purchase },
       {
         onReadyForServerApproval: (paymentId) => {
           api.piApprove(paymentId).catch(reject)

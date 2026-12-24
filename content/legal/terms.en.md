@@ -37,7 +37,9 @@ If you move up to a higher plan while you still have time on a lower one, the hi
 
 When your paid time ends, your lessons stay yours: you can keep watching, editing and sharing them, links you shared keep working, and videos you already exported can still be downloaded. You can't make new videos until you pay again.
 
-If you delete your account while you still have paid time, that time ends with it and is not refunded.
+You can also buy packs of lesson credits in Pi, on any plan. They are paid once, kept until you use them, and used only after your plan's credits for the month. They are not cash and can't be exchanged or moved to another account.
+
+If you delete your account while you still have paid time or unused credits, they end with it and are not refunded.
 
 ## Changes and availability
 

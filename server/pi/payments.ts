@@ -1,5 +1,6 @@
 // Plans paid in Pi. A payment buys a month or a year of a plan at its fixed Pi price (shared/plans.ts);
-// there are no renewals, so the plan is "prepaid" until a date and paying again adds time.
+// there are no renewals, so the plan is "prepaid" until a date and paying again adds time. A payment
+// can instead buy a pack of extra lesson credits (shared/packs.ts), kept until used.
 //
 // Pi's flow (https://github.com/pi-apps/pi-platform-docs/blob/master/payments.md):
 //   1. the app calls Pi.createPayment; Pi asks our server to approve it      → approvePayment
@@ -12,19 +13,29 @@
 
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
-import { PLAN_ORDER, PLANS, type Interval, type PlanId } from '../../shared/plans'
+import { CREDIT_PACKS, PACK_IDS, priceOf, type PackId, type PiPurchase } from '../../shared/packs'
+import { LESSON_TOKENS, PLAN_ORDER, PLANS, type Interval, type PlanId } from '../../shared/plans'
 import type { Account } from '../accounts'
 import { workspacesOf } from '../accounts'
 import { effectivePlan } from '../billing/entitlements'
-import { saveSubscription, subscriptionFor } from '../billing/repo'
+import { grantExtraTokens, saveSubscription, subscriptionFor } from '../billing/repo'
+import { testLimits } from '../billing/testLimits'
 import { now, type Db } from '../db'
 import type { PiApi, PiPayment } from './api'
 
 export const PI_PROVIDER = 'pi'
 
-/** What the app puts in a payment's metadata: which plan, for how long. */
-export const PiPaymentMetadata = z.object({ plan: z.enum(['creator', 'pro']), interval: z.enum(['month', 'year']) })
-export type PiPaymentMetadata = z.infer<typeof PiPaymentMetadata>
+/** What the app puts in a payment's metadata: which plan for how long, or which pack of credits. */
+export const PiPaymentMetadata: z.ZodType<PiPurchase> = z.union([
+  z.object({ plan: z.enum(['creator', 'pro']), interval: z.enum(['month', 'year']) }),
+  z.object({ pack: z.enum(PACK_IDS) }),
+])
+
+/** Lessons a pack adds here: a test copy (paid in test Pi) caps them like its plans. */
+function packLessons(pack: PackId): number {
+  const cap = testLimits()?.lessons ?? null
+  return cap === null ? CREDIT_PACKS[pack].lessons : Math.min(CREDIT_PACKS[pack].lessons, cap)
+}
 
 const DAY = 24 * 60 * 60 * 1000
 const MONTH = 30 * DAY
@@ -40,8 +51,10 @@ interface PaymentRow {
   id: string
   workspace_id: string
   user_id: string
-  plan: PlanId
-  interval: Interval
+  /** What it bought: a plan for a period, or else a pack of credits. */
+  plan: PlanId | null
+  interval: Interval | null
+  pack: PackId | null
   amount: string
   status: 'approved' | 'completed' | 'cancelled'
   memo: string | null
@@ -54,16 +67,20 @@ async function piUidOf(db: Db, userId: string): Promise<string> {
   return row?.pi_uid ?? fail(403, 'Sign in with Pi to pay in Pi.')
 }
 
-/** Refuses what the workspace cannot buy right now; returns the checked plan and period. */
-async function checkPurchase(db: Db, workspaceId: string, payment: PiPayment): Promise<PiPaymentMetadata> {
+/** Refuses what the workspace cannot buy right now; returns what the payment buys. */
+async function checkPurchase(db: Db, workspaceId: string, payment: PiPayment): Promise<PiPurchase> {
   if (payment.direction !== 'user_to_app') fail(400, 'This is not a payment to AI Theatre.')
   if (payment.status.cancelled || payment.status.user_cancelled) fail(400, 'This payment was cancelled.')
   const parsed = PiPaymentMetadata.safeParse(payment.metadata)
-  if (!parsed.success) return fail(400, 'This payment is not for an AI Theatre plan.')
-  const { plan, interval } = parsed.data
-  const price = piPrice(plan, interval)
+  if (!parsed.success) return fail(400, 'This payment is not for an AI Theatre plan or lesson credits.')
+  const purchase = parsed.data
   // Amounts are compared to the price list, never taken from the browser.
-  if (price === null || Math.abs(payment.amount - price) > 1e-7) fail(400, `${PLANS[plan].name} costs ${price} Pi a ${interval}.`)
+  const { amount, memo } = priceOf(purchase)
+  if (Math.abs(payment.amount - amount) > 1e-7) fail(400, `${memo} costs ${amount} Pi.`)
+  // Credits can be bought on any plan.
+  if ('pack' in purchase) return purchase
+
+  const { plan } = purchase
 
   const current = await subscriptionFor(db, workspaceId)
   const active = effectivePlan(current)
@@ -73,7 +90,7 @@ async function checkPurchase(db: Db, workspaceId: string, payment: PiPayment): P
   if (active !== 'free' && PLAN_ORDER.indexOf(plan) < PLAN_ORDER.indexOf(active)) {
     fail(409, `You have ${PLANS[active].name} until ${current!.currentPeriodEnd!.slice(0, 10)}. Choose ${PLANS[plan].name} after it ends.`)
   }
-  return parsed.data
+  return purchase
 }
 
 /** Step 1: check the payment against the price list and the person, record it, and approve it with Pi. */
@@ -82,7 +99,7 @@ export async function approvePayment(db: Db, pi: PiApi, account: Payer, paymentI
   const payment = await pi.payment(paymentId)
   // Someone else's payment is refused and left alone: cancelling it would let anyone spoil it.
   if (payment.user_uid !== uid) fail(403, 'This payment belongs to someone else.')
-  let checked: PiPaymentMetadata
+  let checked: PiPurchase
   try {
     checked = await checkPurchase(db, account.workspaceId, payment)
   } catch (error) {
@@ -90,12 +107,14 @@ export async function approvePayment(db: Db, pi: PiApi, account: Payer, paymentI
     if (!payment.status.developer_approved && !payment.status.cancelled && !payment.status.user_cancelled) await pi.cancel(paymentId).catch(() => {})
     throw error
   }
-  const { plan, interval } = checked
+  const plan = 'plan' in checked ? checked.plan : null
+  const interval = 'plan' in checked ? checked.interval : null
+  const pack = 'pack' in checked ? checked.pack : null
 
   await db.run(
-    `INSERT INTO pi_payments (id, workspace_id, user_id, plan, interval, amount, status, created_at, memo)
-     VALUES (?, ?, ?, ?, ?, ?, 'approved', ?, ?) ON CONFLICT (id) DO NOTHING`,
-    paymentId, account.workspaceId, account.userId, plan, interval, String(payment.amount), now(), payment.memo ?? null,
+    `INSERT INTO pi_payments (id, workspace_id, user_id, plan, interval, pack, amount, status, created_at, memo)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'approved', ?, ?) ON CONFLICT (id) DO NOTHING`,
+    paymentId, account.workspaceId, account.userId, plan, interval, pack, String(payment.amount), now(), payment.memo ?? null,
   )
   const row = await db.get<PaymentRow>('SELECT * FROM pi_payments WHERE id = ?', paymentId)
   if (row!.workspace_id !== account.workspaceId) fail(409, 'This payment was started in another workspace.')
@@ -132,7 +151,11 @@ export async function completePayment(db: Db, pi: PiApi, account: Payer, payment
       "UPDATE pi_payments SET status = 'completed', txid = ?, completed_at = ? WHERE id = ? AND status = 'approved'",
       transaction, now(), paymentId,
     )
-    if (claimed === 1) await grantPlan(tx, row.workspace_id, row.plan, row.interval)
+    if (claimed !== 1) return
+    if (row.pack) {
+      const lessons = packLessons(row.pack)
+      await grantExtraTokens(tx, row.workspace_id, lessons * LESSON_TOKENS, `${lessons} lesson credits, paid in Pi`, `pi:${paymentId}`)
+    } else if (row.plan && row.interval) await grantPlan(tx, row.workspace_id, row.plan, row.interval)
   })
 }
 
@@ -191,8 +214,10 @@ export interface PiPaymentView {
   who: string
   workspaceId: string
   workspace: string
-  plan: PlanId
-  interval: Interval
+  /** What it bought: a plan for a period, or else a pack of credits. */
+  plan: PlanId | null
+  interval: Interval | null
+  pack: PackId | null
   amount: number
   status: PaymentRow['status']
   txid: string | null
@@ -206,7 +231,7 @@ export interface PiPaymentView {
 export async function paymentsForAdmin(db: Db, status: PaymentRow['status'] | null, limit: number, offset: number) {
   const where = status ? 'WHERE p.status = ?' : ''
   const args = status ? [status] : []
-  const rows = await db.all<{ id: string; user_id: string; pi_username: string | null; email: string; workspace_id: string; name: string; plan: PlanId; interval: Interval; amount: string; status: PaymentRow['status']; txid: string | null; memo: string | null; created_at: string; completed_at: string | null }>(
+  const rows = await db.all<{ id: string; user_id: string; pi_username: string | null; email: string; workspace_id: string; name: string; plan: PaymentRow['plan']; interval: PaymentRow['interval']; pack: PaymentRow['pack']; amount: string; status: PaymentRow['status']; txid: string | null; memo: string | null; created_at: string; completed_at: string | null }>(
     `SELECT p.*, u.pi_username, u.email, w.name FROM pi_payments p JOIN users u ON u.id = p.user_id JOIN workspaces w ON w.id = p.workspace_id
      ${where} ORDER BY p.created_at DESC LIMIT ${limit} OFFSET ${offset}`,
     ...args,
@@ -221,6 +246,7 @@ export async function paymentsForAdmin(db: Db, status: PaymentRow['status'] | nu
     workspace: r.name,
     plan: r.plan,
     interval: r.interval,
+    pack: r.pack,
     amount: Number(r.amount),
     status: r.status,
     txid: r.txid,

@@ -1,5 +1,6 @@
 import { Loader2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { CREDIT_PACKS, PACK_IDS, type PiPurchase } from '../../shared/packs'
 import { CREDITS_EXPLAINED, LESSON_TOKENS, PLAN_ORDER, PLANS, type Interval } from '../../shared/plans'
 import type { BillingSummary } from '../../shared/protocol'
 import { payWithPi } from '../pi'
@@ -36,14 +37,19 @@ export function PiBillingDialog({ billing, canManage, onChanged, onClose }: Prop
     return () => document.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const pay = async (plan: 'creator' | 'pro') => {
-    setBusy(plan)
+  /** Pays for a plan or a pack; `busy` marks the button that was pressed. */
+  const pay = async (purchase: PiPurchase) => {
+    setBusy('pack' in purchase ? purchase.pack : purchase.plan)
     setError(null)
     setNotice(null)
     try {
-      const result = await payWithPi(plan, interval)
+      const result = await payWithPi(purchase)
       if (result) {
-        setNotice(`Thank you! ${PLANS[result.plan].name} is yours until ${formatDate(result.subscription?.currentPeriodEnd ?? null)}.`)
+        setNotice(
+          'pack' in purchase
+            ? `Thank you! You have ${Math.round(result.extraTokens / LESSON_TOKENS)} extra lesson credits.`
+            : `Thank you! ${PLANS[result.plan].name} is yours until ${formatDate(result.subscription?.currentPeriodEnd ?? null)}.`,
+        )
         onChanged()
       }
     } catch (e) {
@@ -77,7 +83,12 @@ export function PiBillingDialog({ billing, canManage, onChanged, onClose }: Prop
           </Button>
         </div>
 
-        <UsageBar used={billing.tokensUsed / LESSON_TOKENS} allowance={billing.tokenAllowance / LESSON_TOKENS} className="mt-5" />
+        <UsageBar
+          used={billing.tokensUsed / LESSON_TOKENS}
+          allowance={billing.tokenAllowance / LESSON_TOKENS}
+          extra={billing.extraTokens / LESSON_TOKENS}
+          className="mt-5"
+        />
         <p className="mt-2 text-xs leading-relaxed text-faint">{CREDITS_EXPLAINED}</p>
         {billing.testLimits && (
           <p className="mt-3 rounded-lg bg-accent/10 px-3 py-2 text-xs leading-relaxed text-dim">
@@ -125,7 +136,7 @@ export function PiBillingDialog({ billing, canManage, onChanged, onClose }: Prop
                   className="mt-4 w-full justify-center"
                   disabled={busy !== null || !canManage || lower(id)}
                   title={lower(id) ? `Available after ${PLANS[billing.plan].name} ends` : undefined}
-                  onClick={() => pay(id)}
+                  onClick={() => pay({ plan: id, interval })}
                 >
                   {busy === id && <Loader2 className="size-4 animate-spin" />}
                   {current ? `Add ${interval === 'month' ? 'a month' : 'a year'}` : `Pay ${plan.piPrice![interval]} π`}
@@ -133,6 +144,31 @@ export function PiBillingDialog({ billing, canManage, onChanged, onClose }: Prop
               </div>
             )
           })}
+        </div>
+
+        <div className="mt-6">
+          <h3 className="font-medium">More lesson credits</h3>
+          <p className="mt-1 text-xs leading-relaxed text-dim">
+            On any plan, paid once. They're kept until you use them, and used only after your plan's credits for the month.
+            {billing.testLimits?.lessons != null && <> On this test version a pack adds at most {billing.testLimits.lessons}.</>}
+          </p>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {PACK_IDS.map((id) => {
+              const pack = CREDIT_PACKS[id]
+              return (
+                <Button
+                  key={id}
+                  variant="secondary"
+                  className="h-auto flex-col gap-0.5 py-2.5"
+                  disabled={busy !== null || !canManage}
+                  onClick={() => pay({ pack: id })}
+                >
+                  {busy === id ? <Loader2 className="size-4 animate-spin" /> : <span className="font-semibold">{pack.lessons} credits</span>}
+                  <span className="text-xs text-dim">{pack.piPrice} π</span>
+                </Button>
+              )
+            })}
+          </div>
         </div>
 
         {notice && <p className="mt-4 text-sm text-emerald-700">{notice}</p>}

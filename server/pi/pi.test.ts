@@ -3,6 +3,7 @@ import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
+import { LESSON_TOKENS } from '../../shared/plans'
 import { accountForSession, createSession, piSignIn, signIn, type Account } from '../accounts'
 import { setManualPlan } from '../admin/plans'
 import { DevBillingProvider } from '../billing/providers/dev'
@@ -130,6 +131,21 @@ describe('Pi', () => {
     const days = (Date.parse(s.subscription!.currentPeriodEnd!) - Date.now()) / DAY
     assert.ok(days > 29.9 && days < 30.1, `about 30 days, got ${days}`)
     assert.deepEqual(pi.calls, { approve: 1, complete: 1, cancel: [] })
+  })
+
+  test('a pack of credits is paid once on any plan, added once, and kept apart from the plan', async () => {
+    await pay('p1', 15, 'creator', 'month')
+    pi.create('pack', 15, { pack: 'credits-30' })
+    await approvePayment(db, pi.api, ada, 'pack')
+    pi.send('pack')
+    await completePayment(db, pi.api, ada, 'pack', 'tx-pack')
+    await completePayment(db, pi.api, ada, 'pack', 'tx-pack')
+    const s = await billing.summary(ada.workspaceId)
+    assert.deepEqual([s.plan, s.extraTokens], ['creator', 30 * LESSON_TOKENS], 'the plan is untouched; the credits are added once')
+    const row = await db.get<{ plan: string | null; interval: string | null; pack: string }>('SELECT plan, interval, pack FROM pi_payments WHERE id = ?', 'pack')
+    assert.deepEqual([row?.plan, row?.interval, row?.pack], [null, null, 'credits-30'], 'a pack is not a plan')
+    pi.create('cheap-pack', 1, { pack: 'credits-100' })
+    await assert.rejects(approvePayment(db, pi.api, ada, 'cheap-pack'), /costs 45 Pi/)
   })
 
   test('the price, the payer and the plan are checked before approving', async () => {

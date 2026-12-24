@@ -357,4 +357,28 @@ export const MIGRATIONS: Migration[] = [
     );
     CREATE INDEX credit_grants_by_workspace ON credit_grants (workspace_id, created_at);`,
   ),
+  // Pi only: a payment buys a plan for a period, or a pack of lesson credits (shared/packs.ts), so
+  // plan and interval may be empty and the pack is kept in its own column. SQLite can't relax NOT
+  // NULL in place, so it copies the table; nothing refers to pi_payments.
+  (dialect) =>
+    dialect === 'postgres'
+      ? `ALTER TABLE pi_payments ALTER COLUMN plan DROP NOT NULL, ALTER COLUMN interval DROP NOT NULL, ADD COLUMN pack TEXT;`
+      : `CREATE TABLE pi_payments_next (
+          id TEXT PRIMARY KEY,
+          workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+          user_id TEXT NOT NULL REFERENCES users(id),
+          plan TEXT,
+          interval TEXT,
+          amount TEXT NOT NULL,
+          status TEXT NOT NULL,
+          txid TEXT,
+          created_at TEXT NOT NULL,
+          completed_at TEXT,
+          memo TEXT,
+          pack TEXT
+        );
+        INSERT INTO pi_payments_next (id, workspace_id, user_id, plan, interval, amount, status, txid, created_at, completed_at, memo)
+          SELECT id, workspace_id, user_id, plan, interval, amount, status, txid, created_at, completed_at, memo FROM pi_payments;
+        DROP TABLE pi_payments;
+        ALTER TABLE pi_payments_next RENAME TO pi_payments;`,
 ]
