@@ -377,6 +377,19 @@ export function App({ account, onAccountChange, onSignOut, initialNotice, initia
       cueIndex={watchingLive ? null : cueIndex}
       onSelect={select}
       onDelete={(id) => projects.update((p) => ({ ...p, outputs: p.outputs.filter((o) => o.id !== id) }))}
+      lessons={projects.summaries.filter((s) => s.id !== project?.id)}
+      projectId={project?.id ?? ''}
+      language={project?.language ?? DEFAULT_LANGUAGE}
+      onQuizChange={(id, quiz) =>
+        projects.update((p) => ({ ...p, outputs: p.outputs.map((o) => (o.id === id ? { ...o, scene: { ...o.scene, quiz } } : o)) }))
+      }
+      onError={onError}
+      onCopy={(id, lessonId) => {
+        const title = project?.outputs.find((o) => o.id === id)?.title ?? 'Chapter'
+        projects
+          .copyChapter(id, lessonId, chapterTitle(title))
+          .then((name) => name && setNotice(`Copied “${chapterTitle(title)}” to ${name}. Open it from Your lessons.`), onError)
+      }}
       onSeek={(seconds) => player.current?.seek(seconds)}
       editable={output?.scene.version === SCENE_VERSION}
       onEditChapter={() => edit('chapter')}

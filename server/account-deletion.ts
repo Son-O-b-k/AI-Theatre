@@ -33,6 +33,7 @@ const RENEWING = new Set<string>(['trialing', 'active', 'past_due'])
 
 /** Rows that belong to a workspace, children before parents (foreign keys are enforced). */
 const WORKSPACE_TABLES = [
+  'quiz_answers',
   'job_outputs',
   'jobs',
   'exports',

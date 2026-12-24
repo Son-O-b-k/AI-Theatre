@@ -5,6 +5,7 @@ import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { requireFeature } from '../features'
 import { unpublishLesson } from '../library'
+import { recordAnswer } from '../quiz'
 import { revokeShare, shareFor, shareProject, sharedAsset, sharedLesson } from '../shares'
 import { requireAccount, type AppEnv, type Deps } from './context'
 
@@ -32,6 +33,20 @@ export function shareRoutes({ db, billing }: Deps) {
   app.get('/:id/lesson', async (c) => {
     c.header('cache-control', 'no-store')
     return c.json(await sharedLesson(db, billing, c.req.param('id')))
+  })
+
+  // Public: a learner's answer to a question at the end of a chapter.
+  app.post('/:id/answers', async (c) => {
+    const answer = z
+      .object({
+        chapterId: z.string().max(64),
+        questionId: z.string().max(16),
+        choice: z.number().int().min(0).max(9),
+        learner: z.string().regex(/^[\w-]{8,64}$/),
+      })
+      .parse(await c.req.json())
+    await recordAnswer(db, billing, c.req.param('id'), answer)
+    return c.body(null, 204)
   })
 
   app.get('/:id/assets/:name', async (c) => {

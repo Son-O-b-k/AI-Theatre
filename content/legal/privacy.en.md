@@ -7,9 +7,10 @@ AI Theatre turns a question into a short animated lesson, drawn step by step and
 - **Your Pi account:** your Pi user id and username, which Pi Network gives us when you sign in with Pi. We do not get your wallet, your email address or your password.
 - **Your lessons:** what you ask for, any document text you give a lesson to teach from, and the lessons, narration, pictures and edits that result, so you can come back to them.
 - **Payments:** for each Pi payment, its id, the amount, the plan bought and the blockchain transaction id. Payments are made in Pi Network; we never handle your wallet.
-- **Usage:** how much AI each lesson used, to count your monthly lessons.
+- **Usage:** how much AI each lesson used, to count your monthly lesson credits.
 - **Settings you give us:** a logo and brand colours, if you upload them.
 - **Your review:** if you rate AI Theatre, your stars, your comment and the name you choose to show.
+- **Answers to lesson questions:** when someone watching a shared lesson answers the questions at the end of a chapter, we keep which choice they picked and a random number their browser makes up, so each person counts once. Nothing else about them is kept, and the lesson's maker sees only the totals.
 - **A sign-in cookie** that keeps you signed in for up to 30 days. Your browser also remembers a few choices (voice, model, layout) on your own device.
 
 We do not use advertising or tracking tools, and we do not sell your data.

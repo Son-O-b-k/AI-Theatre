@@ -1,9 +1,13 @@
-import { Loader2, Pencil, Trash2 } from 'lucide-react'
+import { BookCopy, FilePlus2, Loader2, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import type { ProjectSummary } from '../../shared/protocol'
 import type { Output } from '../project'
 import { SCENE_VERSION, type Cue } from '../scene/schema'
 import { formatTime } from '../format'
 import { Button } from './ui/Button'
+import { Menu, MenuItem, MenuLabel, MenuSeparator } from './ui/Menu'
+import { QuestionsTab } from './QuestionsTab'
+import type { Question } from '../scene/schema'
 import { cx } from './ui/cx'
 
 export const LIVE = '__live__'
@@ -20,23 +24,32 @@ interface Props {
   cueIndex: number | null
   onSelect(id: string): void
   onDelete(id: string): void
+  /** The workspace's other lessons, which a chapter can be copied to. */
+  lessons: ProjectSummary[]
+  /** Copies a chapter to the end of another lesson, or into a new one (null). */
+  onCopy(id: string, lessonId: string | null): void
   onSeek(seconds: number): void
   /** Opens the chapter editor, where narration and what is on screen are changed. */
   onEditChapter(): void
   /** False for chapters in an older format, which cannot be edited. */
   editable: boolean
+  /** The lesson, for its questions' answers and the language questions are written in. */
+  projectId: string
+  language: string
+  onQuizChange(outputId: string, quiz: Question[]): void
+  onError(error: unknown): void
   className?: string
 }
 
 export function LessonPanel(props: Props) {
-  const [tab, setTab] = useState<'chapters' | 'transcript'>('chapters')
+  const [tab, setTab] = useState<'chapters' | 'transcript' | 'questions'>('chapters')
   const output = props.outputs.find((o) => o.id === props.selected) ?? null
 
   return (
     <aside className={cx('flex min-h-0 flex-col border-l border-line bg-panel', props.className)}>
       <div className="flex h-14 shrink-0 items-center px-3">
         <div className="flex w-full rounded-lg bg-canvas/60 p-1 ring-1 ring-line">
-          {(['chapters', 'transcript'] as const).map((value) => (
+          {(['chapters', 'transcript', 'questions'] as const).map((value) => (
             <button
               key={value}
               onClick={() => setTab(value)}
@@ -54,6 +67,16 @@ export function LessonPanel(props: Props) {
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         {tab === 'chapters' ? (
           <Chapters {...props} />
+        ) : tab === 'questions' ? (
+          <QuestionsTab
+            projectId={props.projectId}
+            outputs={props.outputs}
+            output={output}
+            language={props.language}
+            onSelect={props.onSelect}
+            onChange={props.onQuizChange}
+            onError={props.onError}
+          />
         ) : output ? (
           <Transcript key={output.id} cues={output.scene.cues} {...props} />
         ) : (
@@ -64,7 +87,7 @@ export function LessonPanel(props: Props) {
   )
 }
 
-function Chapters({ outputs, selected, generating, writing, onSelect, onDelete }: Props) {
+function Chapters({ outputs, selected, generating, writing, onSelect, onDelete, lessons, onCopy }: Props) {
   const pending = generating ? generating.titles.slice(outputs.length) : writing ? ['Writing…'] : []
 
   return (
@@ -97,15 +120,29 @@ function Chapters({ outputs, selected, generating, writing, onSelect, onDelete }
                 </span>
               </span>
             </button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="absolute top-2 right-1.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-              aria-label={`Delete ${output.title}`}
-              onClick={() => confirm(`Delete “${chapterTitle(output.title)}”?`) && onDelete(output.id)}
-            >
-              <Trash2 className="size-3.5" />
-            </Button>
+            <div className="absolute top-2 right-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+              <Menu
+                trigger={({ open, toggle }) => (
+                  <Button variant={open ? 'active' : 'ghost'} size="icon-sm" onClick={toggle} aria-label={`More for ${chapterTitle(output.title)}`}>
+                    <MoreHorizontal className="size-3.5" />
+                  </Button>
+                )}
+              >
+                <MenuLabel>Copy this chapter to</MenuLabel>
+                <MenuItem icon={FilePlus2} disabled={writing} onSelect={() => onCopy(output.id, null)}>
+                  A new lesson
+                </MenuItem>
+                {lessons.map((lesson) => (
+                  <MenuItem key={lesson.id} icon={BookCopy} disabled={writing} onSelect={() => onCopy(output.id, lesson.id)}>
+                    {lesson.name}
+                  </MenuItem>
+                ))}
+                <MenuSeparator />
+                <MenuItem icon={Trash2} danger onSelect={() => confirm(`Delete “${chapterTitle(output.title)}”?`) && onDelete(output.id)}>
+                  Delete chapter
+                </MenuItem>
+              </Menu>
+            </div>
           </li>
         )
       })}

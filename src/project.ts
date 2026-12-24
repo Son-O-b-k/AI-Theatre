@@ -1,5 +1,5 @@
 import { compile } from './scene/compile'
-import { finalizeScene } from './scene/scene'
+import { carryQuestionIds, finalizeScene } from './scene/scene'
 import { DEFAULT_FORMAT, SCENE_VERSION, type Format, type Level, type Look, type Scene } from './scene/schema'
 import { toTheatreState, type TheatreState } from './scene/theatre'
 
@@ -76,6 +76,19 @@ export const inLessonLook = (project: Pick<Project, 'look'>, output: Output): Ou
 
 export const shortId = () => crypto.randomUUID().slice(0, 8)
 
+/**
+ * A chapter copied into another lesson: a new chapter there, laid out for that lesson's shape and drawn
+ * its way. `audioUrl` is where its soundtrack was copied to. An empty lesson takes the chapter's shape.
+ */
+export function chapterCopy(output: Output, target: Pick<Project, 'format' | 'look' | 'outputs'>, audioUrl?: string): Output {
+  const copy: Output = { ...structuredClone(output), id: shortId(), revision: 1 }
+  if (copy.audio) copy.audio = audioUrl ? { ...copy.audio, url: audioUrl } : undefined
+  if (!copy.audio) delete copy.audio
+  const format = target.format || target.outputs.length > 0 ? lessonFormat(target) : (output.scene.format ?? DEFAULT_FORMAT)
+  const shaped = reformatted({ ...newProject(''), outputs: [copy] }, format).outputs[0]
+  return inLessonLook(target, shaped)
+}
+
 /** A chapter or lesson title from the prompt that made it. */
 export const titleFrom = (prompt: string) => (prompt.length > 48 ? `${prompt.slice(0, 45)}…` : prompt)
 
@@ -89,6 +102,9 @@ export function newOutput(title: string, scene: Scene, turn: Turn): Output {
 }
 
 export function reviseOutput(output: Output, scene: Scene, turn: Turn): Output {
+  // Questions the AI kept keep their answers; when it wrote none, the chapter keeps the ones it had.
+  const quiz = scene.quiz ? carryQuestionIds(output.scene.quiz, scene.quiz) : output.scene.quiz
+  if (quiz) scene = { ...scene, quiz }
   return {
     ...output,
     revision: output.revision + 1,

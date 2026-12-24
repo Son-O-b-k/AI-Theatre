@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ProjectSummary } from '../../shared/protocol'
 import { api } from '../api'
-import { newProject, shortId, type Project } from '../project'
+import { chapterCopy, lessonFormat, newProject, shortId, type Project } from '../project'
 
 const SAVE_DELAY_MS = 500
 
@@ -78,5 +78,28 @@ export function useProjects(onError: (error: unknown) => void) {
     [show, refresh],
   )
 
-  return { summaries, project, open, close, create, remove, update, flush }
+  /**
+   * Copies a chapter of the open lesson to the end of another lesson, or into a new lesson (null) of
+   * the same shape and style. The open lesson stays open. Answers with the name of the lesson it went to.
+   */
+  const copyChapter = useCallback(
+    async (outputId: string, targetId: string | null, newName: string) => {
+      const source = latest.current
+      const output = source?.outputs.find((o) => o.id === outputId)
+      if (!source || !output) return null
+      await flush()
+      const target: Project = targetId
+        ? await api.project(targetId)
+        : { ...newProject(newName), format: lessonFormat(source), look: source.look, level: source.level, language: source.language }
+      const name = output.audio?.url.split('/').pop()
+      const audioUrl = name ? (await api.copyAsset(target.id, source.id, name)).url : undefined
+      const copy = chapterCopy(output, target, audioUrl)
+      await api.saveProject({ ...target, outputs: [...target.outputs, copy], updatedAt: new Date().toISOString() })
+      await refresh()
+      return target.name
+    },
+    [flush, refresh],
+  )
+
+  return { summaries, project, open, close, create, remove, update, flush, copyChapter }
 }

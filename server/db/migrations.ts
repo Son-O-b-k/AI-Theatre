@@ -323,4 +323,20 @@ export const MIGRATIONS: Migration[] = [
       PRIMARY KEY (share_id, user_id)
     );`,
   ),
+  // Learners' answers to the questions at the end of chapters, so a teacher sees which one people
+  // struggled with. A learner is a random id kept by their browser; only their first answer counts.
+  sql(
+    () => `
+    CREATE TABLE quiz_answers (
+      workspace_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      chapter_id TEXT NOT NULL,
+      question_id TEXT NOT NULL,
+      learner TEXT NOT NULL,
+      choice INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (project_id, chapter_id, question_id, learner)
+    );
+    CREATE INDEX quiz_answers_by_workspace ON quiz_answers (workspace_id, project_id);`,
+  ),
 ]

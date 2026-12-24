@@ -15,6 +15,8 @@ import {
   Pencil,
   Play,
   RotateCcw,
+  SkipBack,
+  SkipForward,
   SlidersHorizontal,
   Volume2,
   VolumeX,
@@ -419,14 +421,15 @@ export function LessonPlayer(props: Props) {
           >
             {playing ? <Pause className="size-[18px] fill-current" /> : <Play className="size-[18px] fill-current" />}
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            disabled={!ready}
-            onClick={() => playerRef.current?.seek(0)}
-            aria-label="Restart"
-          >
+          {/* A step is one narration line and the drawing that goes with it. */}
+          <Button variant="ghost" size="icon" disabled={!ready} onClick={() => playerRef.current?.previousStep()} title="Previous step">
+            <SkipBack className="size-4 fill-current" />
+          </Button>
+          <Button variant="ghost" size="icon" disabled={!ready} onClick={() => playerRef.current?.replayStep()} title="Replay this step">
             <RotateCcw className="size-4" />
+          </Button>
+          <Button variant="ghost" size="icon" disabled={!ready} onClick={() => playerRef.current?.nextStep()} title="Next step">
+            <SkipForward className="size-4 fill-current" />
           </Button>
 
           <span ref={timeRef} className="w-10 text-right text-xs text-dim tabular-nums">

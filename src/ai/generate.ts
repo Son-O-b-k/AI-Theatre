@@ -3,8 +3,8 @@ import { LESSON_RULES } from '../../content/lesson-rules'
 import { z } from 'zod'
 import type { ChatMessage } from '../../shared/protocol'
 import { applyOp, emptyScene, finalizeScene } from '../scene/scene'
-import { describeError, parseOp, type Scene } from '../scene/schema'
-import { PLAN_SYSTEM, SCENE_SYSTEM, type Chapter } from './prompts'
+import { describeError, parseOp, type Question, type Scene } from '../scene/schema'
+import { PLAN_SYSTEM, QUESTIONS_SYSTEM, SCENE_SYSTEM, type Chapter } from './prompts'
 
 /** Streams a model's answer as text deltas. The server meters each call (server/lessons/jobs.ts). */
 export type Complete = (system: string, messages: ChatMessage[], signal: AbortSignal) => AsyncIterable<string>
@@ -88,4 +88,20 @@ export async function planLesson(complete: Complete, messages: ChatMessage[], si
   }
   if (chapters.length === 0) throw new Error('The model did not produce a lesson outline.')
   return chapters
+}
+
+/** Questions for an existing chapter, from its narration; lines that can't be used are skipped. */
+export async function writeQuestions(complete: Complete, messages: ChatMessage[], signal: AbortSignal): Promise<Question[]> {
+  let scene = emptyScene()
+  for await (const line of jsonLines(complete(QUESTIONS_SYSTEM, messages, signal))) {
+    if (!line.ok) continue
+    try {
+      const op = parseOp(line.value)
+      if (op.op === 'question') scene = applyOp(scene, op, () => {})
+    } catch {
+      // A question it got wrong (say, an answer that isn't a choice) is left out.
+    }
+  }
+  if (!scene.quiz?.length) throw new Error('The AI did not write any questions. Try again.')
+  return scene.quiz
 }

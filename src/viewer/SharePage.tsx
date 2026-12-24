@@ -7,6 +7,20 @@ import { cx } from '../components/ui/cx'
 import { Logo } from '../components/Logo'
 import { mountViewer } from './viewer'
 
+/** A random id for this browser, so a learner's answers count once. Nothing else about them is sent. */
+function learnerId(): string {
+  const key = 'atv-learner'
+  try {
+    const known = localStorage.getItem(key)
+    if (known) return known
+    const made = crypto.randomUUID()
+    localStorage.setItem(key, made)
+    return made
+  } catch {
+    return crypto.randomUUID()
+  }
+}
+
 /** A shared lesson: /s/<id> with a header and footer, or /embed/<id> as just the player. */
 export function SharePage({ id, embed }: { id: string; embed: boolean }) {
   const host = useRef<HTMLDivElement>(null)
@@ -26,7 +40,10 @@ export function SharePage({ id, embed }: { id: string; embed: boolean }) {
 
   useEffect(() => {
     if (!lesson || !host.current) return
-    const viewer = mountViewer(host.current, lesson)
+    const viewer = mountViewer(host.current, lesson, {
+      // Answers are counted for the teacher, once per browser; a failed send doesn't stop the lesson.
+      onAnswer: (chapterId, questionId, choice) => api.answer(id, { chapterId, questionId, choice, learner: learnerId() }).catch(() => {}),
+    })
     return () => viewer.destroy()
   }, [lesson])
 

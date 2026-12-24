@@ -10,6 +10,7 @@ import type {
   JobEvent,
   JobRequest,
   ProjectSummary,
+  QuestionResult,
   ProviderInfo,
   Share,
   SpeechClip,
@@ -28,6 +29,7 @@ import type {
   DeletionPreview,
 } from '../shared/protocol'
 import type { Project } from './project'
+import type { Question } from './scene/schema'
 
 /** An error answer from the API; `status` 401 means signed out, 402 means the plan does not allow it. */
 export class ApiError extends Error {
@@ -145,6 +147,11 @@ export const api = {
   providers: () => call<ProviderInfo[]>('/api/providers'),
   projects: () => call<ProjectSummary[]>('/api/projects'),
   project: (id: string) => call<Project>(`/api/projects/${id}`),
+  writeQuestions: (title: string, narration: string[], language: string) => call<Question[]>('/api/questions', json('POST', { title, narration, language })),
+  answers: (projectId: string) => call<QuestionResult[]>(`/api/projects/${projectId}/answers`),
+  answer: (shareId: string, answer: { chapterId: string; questionId: string; choice: number; learner: string }) =>
+    call<void>(`/api/shares/${shareId}/answers`, json('POST', answer)),
+  copyAsset: (projectId: string, from: string, name: string) => call<{ url: string }>(`/api/projects/${projectId}/assets/copy`, json('POST', { from, name })),
   saveProject: (project: Project) => call<void>(`/api/projects/${project.id}`, json('PUT', project)),
   deleteProject: (id: string) => call<void>(`/api/projects/${id}`, { method: 'DELETE' }),
 
