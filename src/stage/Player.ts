@@ -1,10 +1,12 @@
 // Transport for one mounted scene: play/pause/seek plus spoken narration.
-// Lines are played from their recording, or read by the browser when they have none.
+// Lines are played from their recording (see recordings.ts), or read by the browser when they
+// have none or in light mode.
 // When a sentence is still being spoken as the next cue arrives, the timeline waits for it,
 // so the visuals never run ahead of the explanation.
 
 import { onChange, val, type ISequence } from '@theatre/core'
 import type { Cue } from '../scene/schema'
+import { recordings, type Speech } from './recordings'
 
 const WORDS_PER_SECOND = 2.5
 /** Larger forward steps than this between two updates are treated as a seek. */
@@ -32,8 +34,6 @@ export class Player {
   private waitingForSpeech = false
   private endAfterSpeech = false
   private speech: Speech | null = null
-  /** Recordings by URL, loaded ahead so each line starts on time. */
-  private clips = new Map<string, HTMLAudioElement>()
   private narrate = true
   /** Pause at the end of every step, until the viewer plays on. */
   private stepByStep = false
@@ -68,11 +68,6 @@ export class Player {
   /** Cues must be sorted by time (finalizeScene does this). */
   setCues(cues: Cue[]): void {
     this.cues = cues
-    if (!this.light) {
-      for (const { audio: url } of cues) {
-        if (url && !this.clips.has(url)) this.clips.set(url, Object.assign(new Audio(url), { preload: 'auto', playbackRate: this.rate }))
-      }
-    }
     this.seekCue(this.sequence.position)
   }
 
@@ -104,10 +99,7 @@ export class Player {
     if (on === this.light) return
     this.light = on
     this.stopSpeech()
-    if (on) {
-      for (const clip of this.clips.values()) clip.removeAttribute('src')
-      this.clips.clear()
-    } else this.setCues(this.cues)
+    if (on) recordings.clear()
   }
 
   /** Plays step `index` from its start. Returns false when there is no such step. */
@@ -140,7 +132,7 @@ export class Player {
   setRate(rate: number): void {
     if (rate === this.rate) return
     this.rate = rate
-    for (const clip of this.clips.values()) clip.playbackRate = rate
+    recordings.setRate(rate)
     if (this.playing && !this.waitingForSpeech) {
       // Theatre takes the rate when playing starts: carry on from here at the new one.
       this.generation++
@@ -165,8 +157,12 @@ export class Player {
     })
   }
 
+  /** Call from a tap where possible: that is what lets the recordings make sound on phones. */
   async play(): Promise<void> {
     if (this.playing) return
+    if (this.narrate && !this.light) recordings.unlock()
+    // Nothing is downloaded until the lesson plays, and then only a few lines ahead.
+    this.preloadFrom(this.nextCue)
     this.setPlaying(true)
     const generation = this.generation
     await Promise.all([this.projectReady, this.audioReady])
@@ -203,7 +199,6 @@ export class Player {
   dispose(): void {
     this.pause()
     this.unsubscribe()
-    this.clips.clear()
   }
 
   private run(): void {
@@ -259,20 +254,36 @@ export class Player {
     this.events.onCue(this.nextCue > 0 ? this.nextCue - 1 : null)
   }
 
+  /** Loads the recordings of the lines from `index` on, a few ahead. */
+  private preloadFrom(index: number): void {
+    if (!this.light) recordings.preload(this.cues.slice(index).map((cue) => cue.audio))
+  }
+
   private say(index: number): void {
     this.events.onCue(index)
     if (!this.narrate) return
 
     const { text, audio: url } = this.cues[index]
-    const clip = url ? this.clips.get(url) : undefined
     let speech: Speech | null = null
     const finish = () => {
       if (this.speech !== speech) return
       this.speech = null
       this.afterSpeech()
     }
-    speech = clip ? playClip(clip, finish, this.rate) : readAloud(text, finish, this.rate * this.voicePace)
+    // Sound needs a tap first: hold this line, and say it when the viewer presses Play.
+    const blocked = () => {
+      if (this.speech !== speech) return
+      this.speech = null
+      this.pause()
+      this.nextCue = index
+      this.heldBefore = index // step by step: say this line on Play, don't stop before it
+    }
+    speech =
+      url && !this.light
+        ? recordings.play(url, this.rate, finish, blocked)
+        : readAloud(text, finish, this.rate * this.voicePace)
     this.speech = speech
+    this.preloadFrom(index + 1)
   }
 
   private stopSpeech(): void {
@@ -296,23 +307,6 @@ export class Player {
     if (this.playing === playing) return
     this.playing = playing
     this.events.onPlayingChange(playing)
-  }
-}
-
-interface Speech {
-  stop(): void
-}
-
-function playClip(clip: HTMLAudioElement, onEnd: () => void, rate: number): Speech {
-  clip.currentTime = 0
-  clip.playbackRate = rate
-  clip.onended = clip.onerror = onEnd
-  clip.play().catch(onEnd) // e.g. autoplay blocked: carry on without the line
-  return {
-    stop() {
-      clip.onended = clip.onerror = null
-      clip.pause()
-    },
   }
 }
 
