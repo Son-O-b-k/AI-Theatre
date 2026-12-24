@@ -3,7 +3,7 @@ import { compile } from './compile'
 import { hasShapeLabel, LABEL_SIZE, labelPosition } from './geometry'
 import { textWidth } from './text'
 import { THEME, toHex } from './palette'
-import { describeError, parseAction, SCENE_VERSION, SIDE_FIELDS, type Action, type Side, type Element, type ElementKind, type Scene, type SceneOp } from './schema'
+import { describeError, parseAction, SCENE_VERSION, SIDE_FIELDS, type Action, type Side, type Element, type ElementKind, type Question, type Scene, type SceneOp, QUESTIONS_PER_CHAPTER } from './schema'
 
 type Warn = (message: string) => void
 
@@ -42,6 +42,15 @@ export const emptyScene = (): Scene => ({ version: SCENE_VERSION, boards: [], el
  * - anything that cannot be used is reported through `warn` and skipped, the rest is kept.
  */
 export function applyOp(scene: Scene, op: SceneOp, warn: Warn): Scene {
+  if (op.op === 'question') {
+    const quiz = scene.quiz ?? []
+    if (quiz.length >= QUESTIONS_PER_CHAPTER) {
+      warn(`question skipped: a chapter has at most ${QUESTIONS_PER_CHAPTER} questions`)
+      return scene
+    }
+    const { op: _, ...question } = op
+    return { ...scene, quiz: [...quiz, { id: nextQuestionId(quiz), ...question }] }
+  }
   // Elements and beats need a board; models sometimes start without one.
   let s: Scene = scene.boards.length > 0 || op.op === 'board' ? scene : { ...scene, boards: [{}] }
   let board = Math.max(0, s.boards.length - 1)
@@ -219,6 +228,30 @@ function withGroupMembers(input: Scene, warn: Warn): Scene {
   return scene
 }
 
+/** An id no question of the chapter has had, so answers to an earlier question are never counted for a new one. */
+export function nextQuestionId(quiz: Question[]): string {
+  const used = quiz.map((q) => Number(q.id.replace(/^q/, ''))).filter(Number.isFinite)
+  return `q${Math.max(0, ...used) + 1}`
+}
+
+/**
+ * The questions of a rewritten chapter, numbered on from the ones it had: a question asked the same
+ * way keeps its id (and its answers); a new one gets an id never used, so old answers don't count for it.
+ */
+export function carryQuestionIds(before: Question[] | undefined, after: Question[] | undefined): Question[] | undefined {
+  if (!after) return after
+  const kept: Question[] = []
+  let all = [...(before ?? [])]
+  for (const question of after) {
+    const same = before?.find((q) => q.ask.trim().toLowerCase() === question.ask.trim().toLowerCase() && !kept.some((k) => k.id === q.id))
+    const id = same ? same.id : nextQuestionId(all)
+    const next = { ...question, id }
+    all = [...all, next]
+    kept.push(next)
+  }
+  return kept
+}
+
 /** The inverse of parsing: shows the AI the current scene when refining it. */
 export function sceneToLines(scene: Scene): string {
   const lines: unknown[] = []
@@ -238,6 +271,7 @@ export function sceneToLines(scene: Scene): string {
       lines.push({ op: 'beat', say: beat.say, do: beat.actions.map(toWritten), ...(beat.hold && { hold: beat.hold }) })
     }
   })
+  for (const { id: _, ...question } of scene.quiz ?? []) lines.push({ op: 'question', ...question })
   return lines.map((line) => JSON.stringify(line)).join('\n')
 }
 

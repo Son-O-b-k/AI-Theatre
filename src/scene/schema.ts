@@ -387,7 +387,33 @@ export interface Scene {
   /** Derived from the beats by finalizeScene, kept for the player and transcript. */
   cues: Cue[]
   duration: number
+  /** Questions asked when the chapter ends, to check its main idea. Learners' answers are counted per question id. */
+  quiz?: Question[]
 }
+
+/** A multiple-choice question at the end of a chapter. */
+export interface Question {
+  /** Stable within the chapter (q1, q2…), so answers keep counting when the question is edited. */
+  id: string
+  ask: string
+  choices: string[]
+  /** Index of the right choice. */
+  answer: number
+  /** One sentence on why it is right, shown after answering. */
+  why?: string
+}
+
+/** Questions per chapter: enough to check the idea, few enough that people answer them. */
+export const QUESTIONS_PER_CHAPTER = 2
+
+export const QuestionSchema = z
+  .object({
+    ask: z.string().trim().min(1).max(300),
+    choices: z.array(z.string().trim().min(1).max(160)).min(2).max(4),
+    answer: z.number().int().min(0),
+    why: z.string().trim().max(300).optional(),
+  })
+  .refine((q) => q.answer < q.choices.length, { message: 'the answer must be one of the choices' })
 
 // ── Ops ─────────────────────────────────────────────────────────────────────
 
@@ -403,6 +429,7 @@ export type SceneOp =
   | { op: 'el'; element: z.infer<typeof ElementSchema> }
   | { op: 'link'; link: z.infer<typeof LinkSchema> }
   | ({ op: 'beat' } & z.infer<typeof BeatSchema>)
+  | ({ op: 'question' } & z.infer<typeof QuestionSchema>)
   | { op: 'ignore' }
 
 export function parseOp(raw: unknown): SceneOp {
@@ -434,6 +461,9 @@ export function parseOp(raw: unknown): SceneOp {
       return { op, link: LinkSchema.parse(rest) }
     case 'beat':
       return { op, ...BeatSchema.parse(rest) }
+    case 'question':
+    case 'quiz':
+      return { op: 'question', ...QuestionSchema.parse(rest) }
     case 'scene':
       return { op: 'ignore' } // a harmless habit from earlier formats
     default:

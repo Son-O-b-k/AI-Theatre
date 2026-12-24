@@ -113,7 +113,14 @@ TEACHING
   properties side by side → table; before and after, or inside and outside → two groups; a computer, server or app and what runs in it → a window group;
   several options compared one after another → tabs; a calculation or pipeline step by step → chain; how full or loaded something is → an illustration's level;
   ${illustrationChoice.trimStart()} abstract steps and parts → boxes, circles and icons.
-- Write ${beats.usualMin} to ${beats.usualMax} beats per chapter (never more than ${beats.max}) in plain, friendly language. End with a one-sentence recap beat.`
+- Write ${beats.usualMin} to ${beats.usualMax} beats per chapter (never more than ${beats.max}) in plain, friendly language. End with a one-sentence recap beat.
+
+QUESTIONS
+After the last beat, write 1 or 2 questions that check the chapter's main idea, asked when it ends:
+{"op":"question","ask":"<question>","choices":["<choice>","<choice>","<choice>"],"answer":<index of the right choice, from 0>,"why":"<one sentence on why it is right>"}
+- 3 short choices (at most 4). Exactly one is right; the others are mistakes a learner could really make, not jokes.
+- Ask about the idea or a concrete example from the chapter, not about what the drawing looked like.
+- Vary which position the right choice is in.`
 
 export const PLAN_SYSTEM = `You design short animated video lessons that build real understanding, moving from intuition to depth.
 Use as many chapters as the topic needs, and no more: one chapter for a single idea or a quick question, more only when each one teaches something the others do not. Usually ${chapters.usualMin} to ${chapters.usualMax}; never pad a lesson to make it longer. Each chapter builds on the previous ones.
@@ -252,4 +259,20 @@ export function inLanguage(messages: ChatMessage[], language: string): ChatMessa
   const last = messages[messages.length - 1]
   const note = `Write everything the learner reads or hears (titles, labels, notes and narration) in ${language}. Keep ids and JSON keys in English.`
   return [...messages.slice(0, -1), { ...last, content: `${last.content}\n\n${note}` }]
+}
+
+/** Questions for a chapter made before chapters came with them: from its narration alone. */
+export const QUESTIONS_SYSTEM = `You write short multiple-choice questions that check whether a learner understood a chapter of a video lesson.
+
+OUTPUT FORMAT
+JSON Lines only, one question per line. No prose, no markdown, no code fences.
+{"op":"question","ask":"<question>","choices":["<choice>","<choice>","<choice>"],"answer":<index of the right choice, from 0>,"why":"<one sentence on why it is right>"}
+
+RULES
+- Write 2 questions about the chapter's main idea, answerable from what the narration says.
+- 3 short choices (at most 4). Exactly one is right; the others are mistakes a learner could really make, not jokes.
+- Vary which position the right choice is in. Plain, friendly language.`
+
+export function questionMessages(title: string, narration: string[]): ChatMessage[] {
+  return [{ role: 'user', content: `Chapter: ${title}\n\nWhat the narrator says:\n${narration.join('\n')}` }]
 }

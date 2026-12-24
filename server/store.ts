@@ -71,6 +71,13 @@ export async function writeAsset(workspace: string, projectId: string, name: str
   await writeFile(file, new Uint8Array(data))
 }
 
+/** Copies one of a lesson's files to another lesson of the same workspace, as when a chapter is copied there. */
+export async function copyAsset(workspace: string, fromId: string, toId: string, name: string): Promise<void> {
+  const data = await readFile(assetFile(workspace, fromId, name))
+  await mkdir(assetsDir(workspace, toId), { recursive: true })
+  await writeFile(assetFile(workspace, toId, name), data)
+}
+
 /** Lessons made before accounts existed (data/projects, data/assets) move into the first workspace. */
 export async function adoptLegacyProjects(workspace: string): Promise<void> {
   for (const folder of ['projects', 'assets']) {

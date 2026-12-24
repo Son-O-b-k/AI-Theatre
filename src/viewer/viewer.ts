@@ -6,7 +6,7 @@
 import type { ViewerLesson } from '../../shared/protocol'
 import { brandResolved, brandTheatreState } from '../scene/brand'
 import { compile } from '../scene/compile'
-import { paceOf, stageOf, type Scene } from '../scene/schema'
+import { paceOf, stageOf, type Question, type Scene } from '../scene/schema'
 import type { TheatreState } from '../scene/theatre'
 import { theatreProjectId } from '../project'
 import { mountScene, type Mounted } from '../stage/mount'
@@ -21,6 +21,8 @@ export interface ViewerOptions {
   onComplete?(): void
   /** Turns a clip or soundtrack URL into the one to load (SCORM packages use relative paths). */
   resolveUrl?(url: string): string
+  /** A learner answered a question at the end of a chapter (the share page counts them for the teacher). */
+  onAnswer?(chapterId: string, questionId: string, choice: number): void
 }
 
 const ICONS = {
@@ -101,7 +103,9 @@ export function mountViewer(container: HTMLElement, lesson: ViewerLesson, option
   const caption = element('p', 'atv-caption')
   const bigPlay = element('button', 'atv-big-play', svgIcon('play'))
   bigPlay.setAttribute('aria-label', 'Play')
-  frame.append(host, caption, bigPlay)
+  const quizBox = element('div', 'atv-quiz')
+  closeQuiz()
+  frame.append(host, caption, bigPlay, quizBox)
 
   const bar = element('div', 'atv-bar')
   const play = button('play', 'Play')
@@ -156,6 +160,7 @@ export function mountViewer(container: HTMLElement, lesson: ViewerLesson, option
   syncToggles()
 
   const show = (i: number, autoplay: boolean) => {
+    closeQuiz()
     player?.dispose()
     mounted?.dispose()
     soundtrack?.pause()
@@ -197,9 +202,10 @@ export function mountViewer(container: HTMLElement, lesson: ViewerLesson, option
         fill.style.width = `${(seconds / (resolved.duration || 1)) * 100}%`
       },
       onEnded: () => {
-        // Step by step, a new chapter waits to be played too.
-        if (index + 1 < chapters.length) show(index + 1, !stepByStep)
-        else options.onComplete?.()
+        // A question still being written in the app (no text, or an empty choice) is not asked.
+        const questions = (scene.quiz ?? []).filter((q) => q.ask.trim() && q.choices.every((c) => c.trim()))
+        if (questions.length > 0) ask(questions, 0)
+        else carryOn()
       },
     }, mounted.sheet.project.ready))
     // Light mode first, so no recording starts downloading.
@@ -213,18 +219,96 @@ export function mountViewer(container: HTMLElement, lesson: ViewerLesson, option
     return mounted.sheet.project.ready.then(() => current)
   }
 
+  function closeQuiz() {
+    quizBox.hidden = true
+    frame.classList.remove('atv-asking')
+    frame.style.minHeight = ''
+  }
+
+  /** After a chapter (and its questions): the next one, or the end of the lesson. */
+  const carryOn = () => {
+    closeQuiz()
+    // Step by step, a new chapter waits to be played too.
+    if (index + 1 < chapters.length) show(index + 1, !stepByStep)
+    else options.onComplete?.()
+  }
+
+  /** The chapter's questions, one at a time: pick a choice, see whether it was right and why. */
+  const ask = (questions: Question[], at: number) => {
+    const question = questions[at]
+    const chapter = chapters[index]
+    quizBox.replaceChildren()
+    if (quizBox.hidden) {
+      // Never shorter than the stage was, but taller when the question needs it.
+      frame.style.minHeight = `${frame.offsetHeight}px`
+      frame.classList.add('atv-asking')
+    }
+    quizBox.hidden = false
+    const card = element('div', 'atv-quiz-card')
+    const count = element('p', 'atv-quiz-count')
+    count.textContent = questions.length > 1 ? `Check your understanding · ${at + 1} of ${questions.length}` : 'Check your understanding'
+    const prompt = element('p', 'atv-quiz-ask')
+    prompt.textContent = question.ask
+    const choices = element('div', 'atv-quiz-choices')
+    const after = element('div', 'atv-quiz-after')
+    after.hidden = true
+    const buttons = question.choices.map((text, choice) => {
+      const b = element('button', 'atv-quiz-choice')
+      b.type = 'button'
+      b.textContent = text
+      b.onclick = () => {
+        buttons.forEach((other, i) => {
+          other.disabled = true
+          if (i === question.answer) other.classList.add('atv-right')
+          else if (i === choice) other.classList.add('atv-wrong')
+        })
+        options.onAnswer?.(chapter.id, question.id, choice)
+        const verdict = element('p', 'atv-quiz-verdict')
+        verdict.textContent = choice === question.answer ? 'Right!' : 'Not quite.'
+        if (question.why) verdict.append(` ${question.why}`)
+        const again = element('button', 'atv-quiz-again')
+        again.type = 'button'
+        again.textContent = 'Watch this chapter again'
+        again.onclick = () => {
+          closeQuiz()
+          player?.playStep(0)
+        }
+        const next = element('button', 'atv-quiz-next')
+        next.type = 'button'
+        next.textContent = at + 1 < questions.length ? 'Next question' : index + 1 < chapters.length ? 'Next chapter' : 'Finish'
+        next.onclick = () => (at + 1 < questions.length ? ask(questions, at + 1) : carryOn())
+        after.append(verdict, again, next)
+        after.hidden = false
+        next.focus()
+      }
+      return b
+    })
+    choices.append(...buttons)
+    const skip = element('button', 'atv-quiz-skip')
+    skip.type = 'button'
+    skip.textContent = 'Skip'
+    skip.onclick = carryOn
+    card.append(count, prompt, choices, after, skip)
+    quizBox.append(card)
+  }
+
   play.onclick = bigPlay.onclick = () => player?.toggle()
   host.onclick = () => player?.toggle()
   // Steps run across chapters: before the first step is the previous chapter's last one.
   prev.onclick = () => {
+    closeQuiz()
     if (player?.previousStep()) return
     if (index > 0) show(index - 1, false).then((p) => p.playStep(p.steps - 1))
   }
   next.onclick = () => {
+    if (!quizBox.hidden) return carryOn()
     if (player?.nextStep()) return
     if (index + 1 < chapters.length) show(index + 1, true)
   }
-  replay.onclick = () => player?.replayStep()
+  replay.onclick = () => {
+    closeQuiz()
+    player?.replayStep()
+  }
   stepsButton.onclick = () => {
     stepByStep = !stepByStep
     remember(STEPS_KEY, stepByStep)

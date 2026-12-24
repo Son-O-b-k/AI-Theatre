@@ -225,6 +225,16 @@ export interface Brand {
 }
 
 /** A lesson as a viewer shows it (share pages, embeds, SCORM): chapters only, no prompts or history. */
+/** `GET /api/projects/:id/answers`: what learners answered to one question at the end of a chapter. */
+export interface QuestionResult {
+  chapterId: string
+  questionId: string
+  /** Learners who answered it (each counted once). */
+  answered: number
+  /** How many picked each choice, by its position; choices after the last one picked are left out (none). */
+  picks: number[]
+}
+
 export interface ViewerLesson {
   title: string
   brand: Brand | null

@@ -3,7 +3,10 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { defaultModelFromEnv } from '../config'
-import { describeDefault, describeProvider } from '../providers'
+import { questionMessages, inLanguage } from '../../src/ai/prompts'
+import { writeQuestions } from '../../src/ai/generate'
+import { describeDefault, describeProvider, resolveDefault } from '../providers'
+import { explainProviderError } from '../providers/errors'
 import { hasFeature, planFor, requireFeature } from '../features'
 import {
   addWorkspaceProvider,
@@ -37,6 +40,38 @@ export function aiRoutes({ db, billing, providers }: Deps) {
       ownAllowed ? workspaceProviders(db, workspaceId).then((list) => Promise.all(list.map((p) => describeProvider(p, 'own')))) : [],
     ])
     return c.json([fallback, ...own])
+  })
+
+  // Questions for a chapter made before chapters came with them, written by AI Theatre's model from
+  // its narration. A small job: it uses part of a lesson credit, by what the model actually wrote.
+  app.post('/questions', signedIn, async (c) => {
+    const { title, narration, language } = z
+      .object({ title: z.string().max(200), narration: z.array(z.string().max(1000)).min(1).max(60), language: z.string().max(40) })
+      .parse(await c.req.json())
+    const { workspaceId } = c.var.account
+    if (!(await billing.entitlements(workspaceId)).canGenerate) {
+      throw new HTTPException(402, { message: 'Your lesson credits for this month are used up. They start again on the 1st, or upgrade for more.' })
+    }
+    const fallback = await resolveDefault(providers, defaultModelFromEnv())
+    if (!fallback) throw new HTTPException(404, { message: 'No AI model is set up on the server yet.' })
+    let characters = 0
+    const complete = async function* (system: string, messages: { role: 'user' | 'assistant'; content: string }[], signal: AbortSignal) {
+      characters += system.length + messages.reduce((sum, m) => sum + m.content.length, 0)
+      try {
+        for await (const text of fallback.provider.stream({ model: fallback.model, system, messages }, signal)) {
+          characters += text.length
+          yield text
+        }
+      } finally {
+        await billing.recordUsage(workspaceId, 'chat', Math.ceil(characters / 4))
+      }
+    }
+    try {
+      const signal = AbortSignal.timeout(90_000)
+      return c.json(await writeQuestions(complete, inLanguage(questionMessages(title, narration), language), signal))
+    } catch (error) {
+      throw new HTTPException(502, { message: explainProviderError(error, { own: false, label: fallback.provider.label, kind: fallback.provider.kind, model: fallback.model }) })
+    }
   })
 
   // Tries a key before it is saved, and returns the models it can use.

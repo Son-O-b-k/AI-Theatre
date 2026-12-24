@@ -50,7 +50,7 @@ export async function revokeShare(db: Db, workspaceId: string, id: string): Prom
   await db.run('UPDATE shares SET revoked_at = ? WHERE id = ? AND workspace_id = ?', now(), id, workspaceId)
 }
 
-async function liveShare(db: Db, billing: Billing, id: string): Promise<ShareRow> {
+export async function liveShare(db: Db, billing: Billing, id: string): Promise<ShareRow> {
   const row = await db.get<ShareRow>('SELECT id, workspace_id, project_id FROM shares WHERE id = ? AND revoked_at IS NULL', id)
   if (!row || !(await hasFeature(billing, row.workspace_id, 'shareLinks'))) throw new HTTPException(404, { message: 'This lesson is no longer shared.' })
   return row
