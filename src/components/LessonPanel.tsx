@@ -71,7 +71,7 @@ export function LessonPanel(props: Props) {
           <QuestionsTab
             projectId={props.projectId}
             outputs={props.outputs}
-            output={output}
+            selectedId={output?.id ?? null}
             language={props.language}
             onSelect={props.onSelect}
             onChange={props.onQuizChange}

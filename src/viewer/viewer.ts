@@ -148,7 +148,8 @@ export function mountViewer(container: HTMLElement, lesson: ViewerLesson, option
     title.textContent = step === null || cues.length < 2 ? where : `${where} · step ${step + 1} of ${cues.length}`
     ticks.forEach((tick, i) => tick.classList.toggle('atv-tick-on', step !== null && i <= step))
     prev.disabled = index === 0 && (step ?? 0) === 0
-    next.disabled = index === chapters.length - 1 && (step ?? -1) >= cues.length - 1
+    // At the very end, Next is still there for the last chapter's questions until they are asked.
+    next.disabled = index === chapters.length - 1 && (step ?? -1) >= cues.length - 1 && !hasQuestionsLeft(chapter)
     replay.disabled = cues.length === 0
   }
   const syncToggles = () => {
@@ -201,12 +202,7 @@ export function mountViewer(container: HTMLElement, lesson: ViewerLesson, option
         clock.textContent = `${time(seconds)} / ${time(resolved.duration)}`
         fill.style.width = `${(seconds / (resolved.duration || 1)) * 100}%`
       },
-      onEnded: () => {
-        // A question still being written in the app (no text, or an empty choice) is not asked.
-        const questions = (scene.quiz ?? []).filter((q) => q.ask.trim() && q.choices.every((c) => c.trim()))
-        if (questions.length > 0) ask(questions, 0)
-        else carryOn()
-      },
+      onEnded: () => leaveChapter(),
     }, mounted.sheet.project.ready))
     // Light mode first, so no recording starts downloading.
     current.setLight(light)
@@ -223,6 +219,23 @@ export function mountViewer(container: HTMLElement, lesson: ViewerLesson, option
     quizBox.hidden = true
     frame.classList.remove('atv-asking')
     frame.style.minHeight = ''
+  }
+
+  /** Chapters whose questions were asked already, so moving on again doesn't ask twice. */
+  const asked = new Set<string>()
+
+  /** A chapter's questions, without any still being written in the app (no text, or an empty choice). */
+  const questionsOf = (chapter: (typeof chapters)[number]) =>
+    ((chapter.scene as Scene).quiz ?? []).filter((q) => q.ask.trim() && q.choices.every((c) => c.trim()))
+
+  const hasQuestionsLeft = (chapter: (typeof chapters)[number]) => questionsOf(chapter).length > 0 && !asked.has(chapter.id)
+
+  /** Leaving a chapter, by reaching its end or pressing Next: its questions first, once. */
+  const leaveChapter = () => {
+    const chapter = chapters[index]
+    if (!hasQuestionsLeft(chapter)) return carryOn()
+    asked.add(chapter.id)
+    ask(questionsOf(chapter), 0)
   }
 
   /** After a chapter (and its questions): the next one, or the end of the lesson. */
@@ -303,7 +316,8 @@ export function mountViewer(container: HTMLElement, lesson: ViewerLesson, option
   next.onclick = () => {
     if (!quizBox.hidden) return carryOn()
     if (player?.nextStep()) return
-    if (index + 1 < chapters.length) show(index + 1, true)
+    player?.pause()
+    leaveChapter()
   }
   replay.onclick = () => {
     closeQuiz()
