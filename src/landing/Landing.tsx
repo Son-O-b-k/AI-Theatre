@@ -42,7 +42,7 @@ const FEATURES = [
   ['Drawn, not stock', 'Every lesson is a set of clean diagrams made for your question, sharp at any size.'],
   ['A voice that sounds human', 'Natural narration, recorded line by line and kept in step with the animation.'],
   ['Edit like a document', 'Change a sentence and the timing follows. Fine-tune any keyframe if you want to.'],
-  ['Bring your own AI key', 'Use ours, or add your own key from OpenAI, Anthropic, Gemini and more. Lessons on your key don’t use your plan.'],
+  ['Paid in Pi, nothing else', 'Lesson credits come with your plan, paid in Pi. No cards and no other accounts to pay.'],
 ] as const
 
 /** The pricing cards, from the plan catalog the app and server also use. */
@@ -66,7 +66,7 @@ const FAQ = [
     'Share a link or embed it on your website, on any plan, or download it as an MP4 video with captions (Creator and up).',
   ],
   ['Who owns the lessons I make?', 'You do. You can export any lesson, as a video or as a project file, at any time.'],
-  ['Can I use my own AI model?', 'Yes. Add a key from OpenAI, Anthropic, Gemini, OpenRouter or Groq, or your own Ollama server. Lessons on it don’t use your plan’s lessons.'],
+  ['What is a lesson credit?', 'One credit makes a new lesson; adding or changing a chapter uses about a quarter of one. Watching, sharing and replaying lessons uses none. Credits start again on the 1st of each month.'],
   ['How do I pay?', 'In Pi, inside Pi Browser. A payment adds a month or a year to your plan; nothing renews by itself.'],
 ] as const
 

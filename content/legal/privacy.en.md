@@ -8,7 +8,7 @@ AI Theatre turns a question into a short animated lesson, drawn step by step and
 - **Your lessons:** what you ask for, any document text you give a lesson to teach from, and the lessons, narration, pictures and edits that result, so you can come back to them.
 - **Payments:** for each Pi payment, its id, the amount, the plan bought and the blockchain transaction id. Payments are made in Pi Network; we never handle your wallet.
 - **Usage:** how much AI each lesson used, to count your monthly lessons.
-- **Settings you give us:** AI keys you add (stored encrypted and never shown again), and a logo and brand colours if you upload them.
+- **Settings you give us:** a logo and brand colours, if you upload them.
 - **Your review:** if you rate AI Theatre, your stars, your comment and the name you choose to show.
 - **A sign-in cookie** that keeps you signed in for up to 30 days. Your browser also remembers a few choices (voice, model, layout) on your own device.
 
@@ -30,7 +30,7 @@ We keep your account and lessons while you use AI Theatre. Narration and picture
 
 ## Your choices
 
-You can delete lessons, AI keys and your review in the app at any time. To delete your whole account, open **Account** in the app and choose **Delete account**. That removes your Pi id, username and lessons. Records of payments you made are kept, but with nothing left that says who made them. To get a copy of your data, or for anything else about your privacy, write to {{contact}} and we will reply within 30 days.
+You can delete lessons and your review in the app at any time. To delete your whole account, open **Account** in the app and choose **Delete account**. That removes your Pi id, username and lessons. Records of payments you made are kept, but with nothing left that says who made them. To get a copy of your data, or for anything else about your privacy, write to {{contact}} and we will reply within 30 days.
 
 ## Children
 

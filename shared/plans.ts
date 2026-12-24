@@ -44,8 +44,8 @@ export const LESSON_TOKENS = 20_000
 export const CREDITS_EXPLAINED =
   'One credit makes a new lesson. Adding or changing a chapter uses about a quarter of one. Watching, sharing and replaying lessons uses none. Credits start again on the 1st of each month.'
 
-// Every plan may bring its own AI key; what differs is how many lessons it may make with it.
-const FREE: Feature[] = ['ownProviders', 'shareLinks']
+// The Pi edition sells lessons for Pi only, so no plan brings its own (separately paid) AI key.
+const FREE: Feature[] = ['shareLinks']
 const CREATOR: Feature[] = [...FREE, 'videoExport']
 const PRO: Feature[] = [...CREATOR, 'premiumVoices', 'branding']
 const TEAMS: Feature[] = [...PRO, 'scorm', 'sso']
@@ -62,7 +62,7 @@ export const PLANS: Record<PlanId, Plan> = {
     seats: 1,
     allows: FREE,
     selfServe: false,
-    features: ['5 lesson credits a month', 'Natural recorded voices', 'Watch, edit and share links', 'Or 20 a month with your own AI key'],
+    features: ['5 lesson credits a month', 'Natural recorded voices', 'Watch, edit and share links'],
   },
   creator: {
     id: 'creator',
@@ -75,7 +75,7 @@ export const PLANS: Record<PlanId, Plan> = {
     seats: 1,
     allows: CREATOR,
     selfServe: true,
-    features: ['30 lesson credits a month', 'Everything in Free', 'MP4 video export with captions', '150 more a month with your own AI key'],
+    features: ['30 lesson credits a month', 'Everything in Free', 'MP4 video export with captions'],
   },
   pro: {
     id: 'pro',
@@ -88,7 +88,7 @@ export const PLANS: Record<PlanId, Plan> = {
     seats: 1,
     allows: PRO,
     selfServe: true,
-    features: ['100 lesson credits a month', 'Everything in Creator', 'Premium voices and other languages', 'Your own brand colours and logo', 'Unlimited lessons with your own AI key'],
+    features: ['100 lesson credits a month', 'Everything in Creator', 'Premium voices and other languages', 'Your own brand colours and logo'],
   },
   teams: {
     id: 'teams',
@@ -103,7 +103,6 @@ export const PLANS: Record<PlanId, Plan> = {
     selfServe: false,
     features: [
       'Everything in Pro, shared by the team',
-      'Unlimited lessons with your own AI key',
       'SCORM export for your LMS',
       'Single sign-on (Google, Microsoft, Okta)',
     ],

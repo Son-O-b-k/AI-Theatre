@@ -1,6 +1,6 @@
 import { Loader2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { LESSON_TOKENS, PLAN_ORDER, PLANS, type Interval } from '../../shared/plans'
+import { CREDITS_EXPLAINED, LESSON_TOKENS, PLAN_ORDER, PLANS, type Interval } from '../../shared/plans'
 import type { BillingSummary } from '../../shared/protocol'
 import { payWithPi } from '../pi'
 import { UsageBar } from './BillingDialog'
@@ -78,10 +78,11 @@ export function PiBillingDialog({ billing, canManage, onChanged, onClose }: Prop
         </div>
 
         <UsageBar used={billing.tokensUsed / LESSON_TOKENS} allowance={billing.tokenAllowance / LESSON_TOKENS} className="mt-5" />
+        <p className="mt-2 text-xs leading-relaxed text-faint">{CREDITS_EXPLAINED}</p>
         {billing.testLimits && (
           <p className="mt-3 rounded-lg bg-accent/10 px-3 py-2 text-xs leading-relaxed text-dim">
             <strong className="font-semibold text-ink">This is the test version</strong>, paid in test Pi, so it has lower limits than the plans below:
-            {billing.testLimits.lessons !== null && <> at most {billing.testLimits.lessons} lessons a month on any plan</>}
+            {billing.testLimits.lessons !== null && <> at most {billing.testLimits.lessons} lesson credits a month on any plan</>}
             {billing.testLimits.lessons !== null && billing.testLimits.exportChapters !== null && ', and'}
             {billing.testLimits.exportChapters !== null && <> videos of the first {billing.testLimits.exportChapters === 1 ? 'chapter' : `${billing.testLimits.exportChapters} chapters`} only</>}
             .
@@ -142,8 +143,8 @@ export function PiBillingDialog({ billing, canManage, onChanged, onClose }: Prop
         )}
 
         <p className="mt-6 border-t border-line pt-4 text-xs text-faint">
-          Paid once in Pi, no automatic renewals. Moving up to Pro keeps the value of the days you have left. Lessons with your own AI key
-          don't use your plan's lessons.
+          Paid once in Pi, no automatic renewals. Moving up to Pro keeps the value of the days you have left. Lessons are made only with
+          the credits of your plan: there is nothing else to pay.
         </p>
       </div>
     </div>

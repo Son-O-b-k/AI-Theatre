@@ -39,10 +39,6 @@ When your paid time ends, your lessons stay yours: you can keep watching, editin
 
 If you delete your account while you still have paid time, that time ends with it and is not refunded.
 
-## Your own AI keys
-
-If you add a key for another AI service, that service charges you for what you use, under its own terms. You are responsible for keeping the key and the account behind it in good order.
-
 ## Changes and availability
 
 We keep improving AI Theatre, so features and limits may change. We try to keep the service running at all times, but we cannot promise it will never be interrupted. If we change these terms in a way that matters, we will tell you in the app before the change applies.

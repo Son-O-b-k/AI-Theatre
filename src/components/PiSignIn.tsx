@@ -32,8 +32,8 @@ export function PiSignIn({ onSignedIn }: { onSignedIn(): Promise<void> }) {
       heading="Welcome to AI Theatre"
       intro={
         testLessons !== null
-          ? `Sign in with your Pi account. This is the test version, paid in test Pi: ${testLessons} lessons a month on any plan.`
-          : `Sign in with your Pi account. You start on the Free plan: ${PLANS.free.lessons} lessons a month.`
+          ? `Sign in with your Pi account. This is the test version, paid in test Pi: ${testLessons} lesson credits a month on any plan.`
+          : `Sign in with your Pi account. You start on the Free plan: ${PLANS.free.lessons} lesson credits a month.`
       }
     >
       <Button variant="primary" className="mt-8 w-full justify-center" disabled={busy} onClick={start}>

@@ -47,7 +47,7 @@ export function explainProviderError(error: unknown, context: Context): string {
   const raw = error instanceof Error ? error.message : String(error)
   const who = context.own ? context.label : 'AI Theatre'
   // People cannot fix the server's own key or credit; they can wait or bring their own.
-  const notYours = 'AI Theatre’s model is not available right now. Try again soon, or add your own AI key under Workspace → AI models.'
+  const notYours = 'AI Theatre’s model is not available right now. Try again in a few minutes.'
 
   if (error instanceof ProviderHttpError) {
     const { status, detail } = error

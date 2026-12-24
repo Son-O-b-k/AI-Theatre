@@ -69,7 +69,7 @@ export function aiRoutes({ db, billing, providers }: Deps) {
   app.post('/speech', signedIn, async (c) => {
     const { text, voice, speed } = SpeechRequestSchema.parse(await c.req.json())
     if (speech.isPremium(voice) && !(await hasFeature(billing, c.var.account.workspaceId, 'premiumVoices'))) {
-      throw new HTTPException(402, { message: `Premium voices are part of the ${planFor('premiumVoices').name} plan.` })
+      throw new HTTPException(402, { message: `Premium voices are part of the ${planFor('premiumVoices')!.name} plan.` })
     }
     return c.json(await speech.speak(text, voice, speed))
   })

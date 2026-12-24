@@ -13,7 +13,7 @@ import type { Account } from '../accounts'
 import type { Billing } from '../billing/service'
 import { effectiveBrand, logoDataUrl } from '../brand'
 import { newId, now, type Db } from '../db'
-import { hasFeature, planFor } from '../features'
+import { hasFeature, notOnPlan } from '../features'
 import * as store from '../store'
 import { exportScorm } from './scorm'
 import { exportVideo } from './video'
@@ -78,7 +78,7 @@ export class Exports {
     const { workspaceId } = account
     if (!(await hasFeature(this.billing, workspaceId, FEATURE[kind]))) {
       const what = kind === 'mp4' ? 'Video export' : 'SCORM export'
-      throw new HTTPException(402, { message: `${what} is part of the ${planFor(FEATURE[kind]).name} plan. Upgrade to use it.` })
+      throw new HTTPException(402, { message: notOnPlan(FEATURE[kind], what) })
     }
     if ([...this.running.values()].some((e) => e.workspaceId === workspaceId && e.status === 'running')) {
       throw new HTTPException(409, { message: 'An export is already running. Wait for it to finish.' })

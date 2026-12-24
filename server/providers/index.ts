@@ -42,7 +42,7 @@ export async function resolveDefault(providers: Map<string, Provider>, wanted: D
 export async function describeDefault(providers: Map<string, Provider>, wanted: DefaultModel): Promise<ProviderInfo> {
   const info = { id: DEFAULT_PROVIDER_ID, label: 'AI Theatre', kind: 'openai' as const, source: 'default' as const, models: [] }
   const resolved = await resolveDefault(providers, wanted)
-  return resolved ? info : { ...info, error: 'AI Theatre is not available right now. Try again soon, or add your own key.' }
+  return resolved ? info : { ...info, error: 'AI Theatre is not available right now. Try again in a few minutes.' }
 }
 
 export type { Provider }

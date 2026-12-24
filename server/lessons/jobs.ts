@@ -25,7 +25,7 @@ import { resolveDefault } from '../providers'
 import type { Provider } from '../providers/types'
 import { defaultModelFromEnv } from '../config'
 import * as speech from '../speech'
-import { planFor } from '../features'
+import { notOnPlan, planFor } from '../features'
 import { isWorkspaceProvider, workspaceProvider } from '../workspace-providers'
 import { OWN_KEY_USAGE } from '../billing/repo'
 import { explainProviderError } from '../providers/errors'
@@ -141,19 +141,19 @@ export class Jobs {
     // The workspace's own key pays for the AI, so it uses the plan's own-key allowance instead of its lessons.
     const own = isWorkspaceProvider(request.provider)
     if (own && !allowance.features.includes('ownProviders')) {
-      throw new JobError(`Your own AI provider is part of the ${planFor('ownProviders').name} plan.`, 402)
+      throw new JobError(notOnPlan('ownProviders', 'Your own AI provider'), 402)
     }
     let provider: Provider | undefined
     if (own) provider = await workspaceProvider(this.db, workspaceId, request.provider)
     else if (request.provider === DEFAULT_PROVIDER_ID || !request.provider) {
       // No model chosen: the server's default (AI_DEFAULT_PROVIDER / AI_DEFAULT_MODEL), at the standard rate.
       const fallback = await resolveDefault(this.providers, defaultModelFromEnv())
-      if (!fallback) throw new JobError('No AI model is set up on the server yet. Add your own key under Workspace → AI models.', 404)
+      if (!fallback) throw new JobError('No AI model is set up on the server yet.', 404)
       provider = fallback.provider
       request = { ...request, provider: fallback.provider.id, model: fallback.model }
     }
     // The server's other providers are not offered to people; only through the default.
-    if (!provider) throw new JobError('That AI model is not available. Choose AI Theatre or one of your own keys.', 404)
+    if (!provider) throw new JobError('That AI model is not available. Choose AI Theatre.', 404)
     if (!request.model) throw new JobError('Choose a model first.')
 
     const allowed = own ? allowance.ownKeyAllowance : allowance.tokenAllowance
@@ -169,10 +169,10 @@ export class Jobs {
     const language = request.language ?? DEFAULT_LANGUAGE
     const premium = allowance.features.includes('premiumVoices')
     if (language !== DEFAULT_LANGUAGE && !premium) {
-      throw new JobError(`Lessons in other languages are part of the ${planFor('premiumVoices').name} plan. Upgrade to use them.`, 402)
+      throw new JobError(`Lessons in other languages are part of the ${planFor('premiumVoices')!.name} plan. Upgrade to use them.`, 402)
     }
     if (speech.isPremium(request.voice) && !premium) {
-      throw new JobError(`Premium voices are part of the ${planFor('premiumVoices').name} plan. Upgrade to use them.`, 402)
+      throw new JobError(`Premium voices are part of the ${planFor('premiumVoices')!.name} plan. Upgrade to use them.`, 402)
     }
     let voice = request.voice
     if (language !== DEFAULT_LANGUAGE && !speech.isPremium(voice)) {
