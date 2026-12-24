@@ -35,6 +35,10 @@ export interface Plan {
  */
 export const LESSON_TOKENS = 20_000
 
+/** How lesson credits work, in the words the plan windows show. Keep it in step with NEEDS in server/lessons/jobs.ts. */
+export const CREDITS_EXPLAINED =
+  'One credit makes a new lesson. Adding or changing a chapter uses about a quarter of one. Watching, sharing and replaying lessons uses none. Credits start again on the 1st of each month.'
+
 // Every plan may bring its own AI key; what differs is how many lessons it may make with it.
 const FREE: Feature[] = ['ownProviders', 'shareLinks']
 const CREATOR: Feature[] = [...FREE, 'videoExport']
@@ -52,7 +56,7 @@ export const PLANS: Record<PlanId, Plan> = {
     seats: 1,
     allows: FREE,
     selfServe: false,
-    features: ['5 lessons a month', 'Natural recorded voices', 'Watch, edit and share links', 'Or 20 a month with your own AI key'],
+    features: ['5 lesson credits a month', 'Natural recorded voices', 'Watch, edit and share links', 'Or 20 a month with your own AI key'],
   },
   creator: {
     id: 'creator',
@@ -64,7 +68,7 @@ export const PLANS: Record<PlanId, Plan> = {
     seats: 1,
     allows: CREATOR,
     selfServe: true,
-    features: ['30 lessons a month', 'Everything in Free', 'MP4 video export with captions', '150 more a month with your own AI key'],
+    features: ['30 lesson credits a month', 'Everything in Free', 'MP4 video export with captions', '150 more a month with your own AI key'],
   },
   pro: {
     id: 'pro',
@@ -76,7 +80,7 @@ export const PLANS: Record<PlanId, Plan> = {
     seats: 1,
     allows: PRO,
     selfServe: true,
-    features: ['100 lessons a month', 'Everything in Creator', 'Premium voices and other languages', 'Your own brand colours and logo', 'Unlimited lessons with your own AI key'],
+    features: ['100 lesson credits a month', 'Everything in Creator', 'Premium voices and other languages', 'Your own brand colours and logo', 'Unlimited lessons with your own AI key'],
   },
   teams: {
     id: 'teams',

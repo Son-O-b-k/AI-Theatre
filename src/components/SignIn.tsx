@@ -58,7 +58,7 @@ export function SignIn({ onSubmit, onForgot, invitation, initialError }: Props) 
     ? `${invitation.inviter} invited ${invitation.email}. ${mode === 'signup' ? 'Create your account' : 'Sign in'} to accept.`
     : {
         signin: 'Sign in to your lessons.',
-        signup: `Start on the Free plan: ${PLANS.free.lessons} lessons a month, no card needed.`,
+        signup: `Start on the Free plan: ${PLANS.free.lessons} lesson credits a month, no card needed.`,
         forgot: 'Enter your email and we will send you a link to choose a new password.',
       }[mode]
 

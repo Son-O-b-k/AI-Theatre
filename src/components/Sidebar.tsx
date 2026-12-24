@@ -146,7 +146,7 @@ function paidBy(provider: ProviderInfo | undefined, account: AccountInfo): strin
   if (provider.source !== 'own') return 'Uses your plan\'s monthly lessons.'
   const { ownKeyAllowance, ownKeyTokensUsed } = account.billing
   if (ownKeyAllowance === null) return 'Paid on your key. Unlimited lessons on your plan.'
-  return `Paid on your key. ${(ownKeyTokensUsed / LESSON_TOKENS).toFixed(1)} of ${ownKeyAllowance / LESSON_TOKENS} lessons used this month.`
+  return `Paid on your key. ${(ownKeyTokensUsed / LESSON_TOKENS).toFixed(1)} of ${ownKeyAllowance / LESSON_TOKENS} credits used this month.`
 }
 
 function ModelPicker({ account, providers, target, onTarget, onAddKey }: Pick<Props, 'account' | 'providers' | 'target' | 'onTarget' | 'onAddKey'>) {

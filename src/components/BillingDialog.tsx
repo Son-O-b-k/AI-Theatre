@@ -1,6 +1,6 @@
 import { CreditCard, Loader2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { LESSON_TOKENS, PLANS, isUpgrade, type Interval } from '../../shared/plans'
+import { CREDITS_EXPLAINED, LESSON_TOKENS, PLANS, isUpgrade, type Interval } from '../../shared/plans'
 import type { BillingSummary } from '../../shared/protocol'
 import { api } from '../api'
 import { Button } from './ui/Button'
@@ -91,6 +91,7 @@ export function BillingDialog({ billing, canManage, emailVerified, onChanged, on
         </div>
 
         <UsageBar used={lessonsUsed} allowance={allowance} className="mt-5" />
+        <p className="mt-2 text-xs leading-relaxed text-faint">{CREDITS_EXPLAINED}</p>
 
         <div className="mt-6 flex items-center justify-between gap-4">
           <h3 className="font-medium">{paying ? 'Change plan' : 'Upgrade'}</h3>
@@ -203,7 +204,7 @@ export function UsageBar({ used, allowance, className }: { used: number; allowan
   return (
     <div className={className}>
       <div className="flex justify-between text-xs text-dim">
-        <span>Lessons this month</span>
+        <span>Lesson credits this month</span>
         <span className="tabular-nums">
           {used < 10 ? Math.round(used * 10) / 10 : Math.round(used)} of {allowance}
         </span>

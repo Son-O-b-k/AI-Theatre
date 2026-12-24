@@ -147,7 +147,7 @@ describe('lesson jobs', () => {
     await finish(jobs, id)
 
     await billing.recordUsage(account.workspaceId, 'chat', 4.5 * LESSON_TOKENS) // Free: 5 lessons
-    await assert.rejects(jobs.start(account, request('teach')), (e: JobError) => e.status === 402 && /needs about 1 lesson/.test(e.message))
+    await assert.rejects(jobs.start(account, request('teach')), (e: JobError) => e.status === 402 && /needs 1 credit/.test(e.message))
     await finish(jobs, await jobs.start(account, request('scene'))) // a quarter lesson still fits
   })
 
