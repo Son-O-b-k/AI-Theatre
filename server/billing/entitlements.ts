@@ -35,7 +35,9 @@ export interface Entitlements {
   plan: PlanId
   tokenAllowance: number
   tokensUsed: number
-  /** Generation is allowed while any allowance is left; the request in flight may finish over it. */
+  /** Extra credits bought or given, in tokens: kept until used, and used once the month's allowance is. */
+  extraTokens: number
+  /** Generation is allowed while any allowance or extra credit is left; the request in flight may finish over it. */
   canGenerate: boolean
   /** Tokens a month with the workspace's own AI key; null when the plan does not limit them. */
   ownKeyAllowance: number | null
@@ -45,7 +47,7 @@ export interface Entitlements {
   features: Feature[]
 }
 
-export function entitlements(plan: PlanId, tokensUsed: number, ownKeyTokensUsed = 0): Entitlements {
+export function entitlements(plan: PlanId, tokensUsed: number, ownKeyTokensUsed = 0, extraTokens = 0): Entitlements {
   // A test copy caps every plan (./testLimits.ts).
   const cap = testLimits()?.lessons ?? null
   const capped = (lessons: number) => (cap === null ? lessons : Math.min(lessons, cap))
@@ -56,7 +58,8 @@ export function entitlements(plan: PlanId, tokensUsed: number, ownKeyTokensUsed 
     plan,
     tokenAllowance,
     tokensUsed,
-    canGenerate: tokensUsed < tokenAllowance,
+    extraTokens,
+    canGenerate: tokensUsed < tokenAllowance || extraTokens > 0,
     ownKeyAllowance,
     ownKeyTokensUsed,
     canGenerateOwnKey: PLANS[plan].allows.includes('ownProviders') && (ownKeyAllowance === null || ownKeyTokensUsed < ownKeyAllowance),

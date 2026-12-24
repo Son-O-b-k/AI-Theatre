@@ -129,6 +129,36 @@ export async function recordUsage(db: Db, workspaceId: string, kind: string, tok
   await db.run('INSERT INTO usage (workspace_id, kind, tokens, created_at) VALUES (?, ?, ?, ?)', workspaceId, kind, Math.round(tokens), now())
 }
 
+// Extra credits, in AI tokens like usage: bought or given, kept until spent.
+
+export async function extraTokens(db: Db, workspaceId: string): Promise<number> {
+  const row = await db.get<{ tokens: number | string }>('SELECT tokens FROM credit_balances WHERE workspace_id = ?', workspaceId)
+  return Number(row?.tokens ?? 0)
+}
+
+/** Adds to the balance, and keeps a record of why. `id` makes a repeated grant (a retried payment) count once. */
+export async function grantExtraTokens(db: Db, workspaceId: string, tokens: number, reason: string, id: string): Promise<boolean> {
+  const added = await db.run(
+    'INSERT INTO credit_grants (id, workspace_id, tokens, reason, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING',
+    id, workspaceId, Math.round(tokens), reason, now(),
+  )
+  if (added !== 1) return false
+  await db.run(
+    `INSERT INTO credit_balances (workspace_id, tokens, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT (workspace_id) DO UPDATE SET tokens = credit_balances.tokens + excluded.tokens, updated_at = excluded.updated_at`,
+    workspaceId, Math.round(tokens), now(),
+  )
+  return true
+}
+
+/** Takes up to `tokens` from the balance, never below zero. */
+export async function spendExtraTokens(db: Db, workspaceId: string, tokens: number): Promise<void> {
+  await db.run(
+    'UPDATE credit_balances SET tokens = CASE WHEN tokens > ? THEN tokens - ? ELSE 0 END, updated_at = ? WHERE workspace_id = ?',
+    Math.round(tokens), Math.round(tokens), now(), workspaceId,
+  )
+}
+
 /** Usage on a workspace's own AI provider: recorded, but not counted against the allowance. */
 export const OWN_KEY_USAGE = 'own-key'
 

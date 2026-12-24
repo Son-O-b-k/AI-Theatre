@@ -158,7 +158,9 @@ export class Jobs {
 
     const allowed = own ? allowance.ownKeyAllowance : allowance.tokenAllowance
     const used = own ? allowance.ownKeyTokensUsed : allowance.tokensUsed
-    const left = allowed === null ? Infinity : (allowed - used) / LESSON_TOKENS
+    // The month's credits first, then extra ones (own-key lessons have no extra credits).
+    const extra = own ? 0 : allowance.extraTokens
+    const left = allowed === null ? Infinity : (Math.max(0, allowed - used) + extra) / LESSON_TOKENS
     if (left < NEEDS[request.mode]) {
       const what = request.mode === 'teach' ? 'A new lesson needs 1 credit' : 'This needs about a quarter of a credit'
       const of = own ? 'of your monthly credits with your own key' : 'of your monthly lesson credits'

@@ -11,7 +11,7 @@ import type { Db } from '../db'
 import { freshDb } from '../test-db'
 import { DevBillingProvider } from './providers/dev'
 import { LemonSqueezyProvider } from './providers/lemonsqueezy'
-import { subscriptionFor } from './repo'
+import { OWN_KEY_USAGE, subscriptionFor } from './repo'
 import { Billing, BillingError } from './service'
 
 const later = (iso: string, days: number) => new Date(Date.parse(iso) + days * 86_400_000)
@@ -52,6 +52,21 @@ describe('billing', () => {
     for (const plan of PLAN_ORDER) assert.ok(!PLANS[plan].allows.includes('ownProviders'), plan)
     await subscribe('pro', 'month')
     assert.equal((await billing.entitlements(account.workspaceId)).canGenerateOwnKey, false)
+  })
+
+  test('extra credits are used only once the month runs out, are kept until used, and a grant counts once', async () => {
+    assert.equal(await billing.addCredits(account.workspaceId, 10, 'test pack', 'grant-1'), true)
+    assert.equal(await billing.addCredits(account.workspaceId, 10, 'test pack', 'grant-1'), false, 'a retried grant')
+    await billing.recordUsage(account.workspaceId, 'chat', 4 * LESSON_TOKENS) // Free: 5 a month
+    assert.equal((await billing.entitlements(account.workspaceId)).extraTokens, 10 * LESSON_TOKENS, 'untouched within the month')
+    await billing.recordUsage(account.workspaceId, 'chat', 3 * LESSON_TOKENS) // 2 past the month's 5
+    const e = await billing.entitlements(account.workspaceId)
+    assert.deepEqual([e.extraTokens, e.canGenerate], [8 * LESSON_TOKENS, true])
+    await billing.recordUsage(account.workspaceId, OWN_KEY_USAGE, 50 * LESSON_TOKENS)
+    assert.equal((await billing.entitlements(account.workspaceId)).extraTokens, 8 * LESSON_TOKENS, 'own-key lessons never use them')
+    await billing.recordUsage(account.workspaceId, 'chat', 20 * LESSON_TOKENS)
+    const spent = await billing.entitlements(account.workspaceId)
+    assert.deepEqual([spent.extraTokens, spent.canGenerate], [0, false], 'never below zero')
   })
 
   test('checkout creates the subscription from the webhook, with its discount code', async () => {

@@ -90,7 +90,7 @@ export function BillingDialog({ billing, canManage, emailVerified, onChanged, on
           </Button>
         </div>
 
-        <UsageBar used={lessonsUsed} allowance={allowance} className="mt-5" />
+        <UsageBar used={lessonsUsed} allowance={allowance} extra={billing.extraTokens / LESSON_TOKENS} className="mt-5" />
         <p className="mt-2 text-xs leading-relaxed text-faint">{CREDITS_EXPLAINED}</p>
 
         <div className="mt-6 flex items-center justify-between gap-4">
@@ -199,8 +199,9 @@ function status(s: NonNullable<BillingSummary['subscription']>): string {
   return `${s.interval}ly, renews on ${formatDate(s.currentPeriodEnd)}`
 }
 
-export function UsageBar({ used, allowance, className }: { used: number; allowance: number; className?: string }) {
+export function UsageBar({ used, allowance, extra = 0, className }: { used: number; allowance: number; extra?: number; className?: string }) {
   const share = Math.min(1, used / allowance)
+  const round = (n: number) => (n < 10 ? Math.round(n * 10) / 10 : Math.round(n))
   return (
     <div className={className}>
       <div className="flex justify-between text-xs text-dim">
@@ -210,8 +211,13 @@ export function UsageBar({ used, allowance, className }: { used: number; allowan
         </span>
       </div>
       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-ink/10">
-        <div className={cx('h-full rounded-full', share >= 1 ? 'bg-danger' : 'bg-accent')} style={{ width: `${share * 100}%` }} />
+        <div className={cx('h-full rounded-full', share >= 1 && extra <= 0 ? 'bg-danger' : 'bg-accent')} style={{ width: `${share * 100}%` }} />
       </div>
+      {extra > 0 && (
+        <p className="mt-1.5 text-xs text-dim">
+          + <span className="font-medium text-ink tabular-nums">{round(extra)}</span> extra {extra === 1 ? 'credit' : 'credits'}, used after these and kept until used
+        </p>
+      )}
     </div>
   )
 }
