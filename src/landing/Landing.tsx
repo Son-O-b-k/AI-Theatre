@@ -1,6 +1,6 @@
 import { ArrowRight, Check } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { PLANS, type Plan } from '../../shared/plans'
+import { CREDITS_EXPLAINED, PLANS, type Plan } from '../../shared/plans'
 import { Logo } from '../components/Logo'
 import { cx } from '../components/ui/cx'
 import { useSupportEmail } from '../hooks/useSupportEmail'
@@ -66,7 +66,7 @@ const FAQ = [
     'Share a link or embed it on your website, on any plan, or download it as an MP4 video with captions (Creator and up).',
   ],
   ['Who owns the lessons I make?', 'You do. You can export any lesson, as a video or as a project file, at any time.'],
-  ['What is a lesson credit?', 'One credit makes a new lesson; adding or changing a chapter uses about a quarter of one. Watching, sharing and replaying lessons uses none. Credits start again on the 1st of each month.'],
+  ['What is a lesson credit?', CREDITS_EXPLAINED],
   ['How do I pay?', 'In Pi, inside Pi Browser. A payment adds a month or a year to your plan; nothing renews by itself.'],
 ] as const
 
