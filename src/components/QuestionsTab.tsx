@@ -2,7 +2,7 @@
 // answered them on the lesson's shared link, hardest first, so a teacher sees where people struggle.
 
 import { Check, Loader2, Plus, RefreshCw, Sparkles, Trash2, X } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { QuestionResult } from '../../shared/protocol'
 import { api } from '../api'
 import type { Output } from '../project'
@@ -19,8 +19,8 @@ const MAX_CHOICES = 4
 interface Props {
   projectId: string
   outputs: Output[]
-  /** The chapter whose questions are shown. */
-  output: Output | null
+  /** The chapter selected in the player, shown first in view. */
+  selectedId: string | null
   language: string
   onSelect(id: string): void
   onChange(outputId: string, quiz: Question[]): void
@@ -37,10 +37,10 @@ interface Scored {
 
 const share = (right: number, answered: number) => Math.round((right / answered) * 100)
 
-export function QuestionsTab({ projectId, outputs, output, language, onSelect, onChange, onError }: Props) {
+/** Every chapter's questions, with the lesson's hardest ones on top. */
+export function QuestionsTab({ projectId, outputs, selectedId, language, onSelect, onChange, onError }: Props) {
   const [results, setResults] = useState<QuestionResult[] | null>(null)
   const [loading, setLoading] = useState(false)
-  const [writing, setWriting] = useState(false)
 
   const load = useCallback(() => {
     if (!projectId) return
@@ -67,25 +67,6 @@ export function QuestionsTab({ projectId, outputs, output, language, onSelect, o
     .filter((s) => s.answered > 0)
     .sort((a, b) => a.right / a.answered - b.right / b.answered || b.answered - a.answered)
 
-  const quiz = output?.scene.quiz ?? []
-  const change = (next: Question[]) => output && onChange(output.id, next)
-  const edit = (id: string, patch: Partial<Question>) => change(quiz.map((q) => (q.id === id ? { ...q, ...patch } : q)))
-
-  const write = async () => {
-    if (!output) return
-    setWriting(true)
-    try {
-      const written = await api.writeQuestions(chapterTitle(output.title), output.scene.cues.map((cue) => cue.text), language)
-      let all = quiz
-      for (const question of written.slice(0, MAX_QUESTIONS - quiz.length)) all = [...all, { ...question, id: nextQuestionId(all) }]
-      change(all)
-    } catch (error) {
-      onError(error)
-    } finally {
-      setWriting(false)
-    }
-  }
-
   return (
     <div className="space-y-4">
       <section className="rounded-xl border border-line bg-raised/60 p-3">
@@ -97,7 +78,7 @@ export function QuestionsTab({ projectId, outputs, output, language, onSelect, o
         </div>
         {scored.length === 0 ? (
           <p className="mt-1 text-xs leading-relaxed text-dim">
-            No answers yet. Learners answer the questions when a chapter ends on the lesson's shared link; the hardest ones show here first.
+            No answers yet. On the lesson's shared link, each chapter's questions are asked when it ends; the hardest ones show here first.
           </p>
         ) : (
           <ol className="mt-2 space-y-1">
@@ -123,42 +104,98 @@ export function QuestionsTab({ projectId, outputs, output, language, onSelect, o
         )}
       </section>
 
-      {!output ? (
-        <p className="px-1 text-sm text-dim">Select a chapter to see its questions.</p>
-      ) : (
-        <section>
-          <p className="mb-2 px-1 text-xs text-faint">Asked when “{chapterTitle(output.title)}” ends.</p>
-          <ol className="space-y-3">
-            {quiz.map((question, n) => (
-              <QuestionCard
-                key={question.id}
-                number={n + 1}
-                question={question}
-                result={resultFor(output.id, question.id)}
-                onChange={(patch) => edit(question.id, patch)}
-                onDelete={() => confirm('Delete this question? Its answers are no longer counted.') && change(quiz.filter((q) => q.id !== question.id))}
-              />
-            ))}
-          </ol>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {quiz.length < MAX_QUESTIONS && (
-              <Button
-                size="sm"
-                onClick={() => change([...quiz, { id: nextQuestionId(quiz), ask: '', choices: ['', ''], answer: 0 }])}
-              >
-                <Plus className="size-3.5" /> Add a question
-              </Button>
-            )}
-            {quiz.length < MAX_QUESTIONS && output.scene.cues.length > 0 && (
-              <Button size="sm" variant="ghost" onClick={write} disabled={writing} title="Uses a small part of a lesson credit">
-                {writing ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-                {quiz.length === 0 ? 'Write questions with AI' : 'Write more with AI'}
-              </Button>
-            )}
-          </div>
-        </section>
-      )}
+      {outputs.map((output, index) => (
+        <ChapterQuestions
+          key={output.id}
+          output={output}
+          number={index + 1}
+          selected={output.id === selectedId}
+          language={language}
+          resultFor={(questionId) => resultFor(output.id, questionId)}
+          onChange={(quiz) => onChange(output.id, quiz)}
+          onError={onError}
+        />
+      ))}
     </div>
+  )
+}
+
+/** One chapter's questions: edited in place, added by hand, or written by the AI from its narration. */
+function ChapterQuestions({
+  output,
+  number,
+  selected,
+  language,
+  resultFor,
+  onChange,
+  onError,
+}: {
+  output: Output
+  number: number
+  selected: boolean
+  language: string
+  resultFor(questionId: string): QuestionResult | null
+  onChange(quiz: Question[]): void
+  onError(error: unknown): void
+}) {
+  const [writing, setWriting] = useState(false)
+  const section = useRef<HTMLElement>(null)
+  const quiz = output.scene.quiz ?? []
+  const edit = (id: string, patch: Partial<Question>) => onChange(quiz.map((q) => (q.id === id ? { ...q, ...patch } : q)))
+
+  useEffect(() => {
+    if (selected) section.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [selected])
+
+  const write = async () => {
+    setWriting(true)
+    try {
+      const written = await api.writeQuestions(chapterTitle(output.title), output.scene.cues.map((cue) => cue.text), language)
+      let all = quiz
+      for (const question of written.slice(0, MAX_QUESTIONS - quiz.length)) all = [...all, { ...question, id: nextQuestionId(all) }]
+      onChange(all)
+    } catch (error) {
+      onError(error)
+    } finally {
+      setWriting(false)
+    }
+  }
+
+  return (
+    <section ref={section} className={cx('rounded-xl p-2', selected && 'bg-accent/5 ring-1 ring-accent/25')}>
+      <h3 className="px-1 text-[13px] font-semibold">
+        <span className="mr-1.5 text-faint tabular-nums">{number}</span>
+        {chapterTitle(output.title)}
+      </h3>
+      <p className="mb-2 px-1 text-xs text-faint">
+        {quiz.length === 0 ? 'No questions yet.' : `${quiz.length === 1 ? 'This question is' : `These ${quiz.length} are`} asked when the chapter ends.`}
+      </p>
+      <ol className="space-y-3">
+        {quiz.map((question, n) => (
+          <QuestionCard
+            key={question.id}
+            number={n + 1}
+            question={question}
+            result={resultFor(question.id)}
+            onChange={(patch) => edit(question.id, patch)}
+            onDelete={() => confirm('Delete this question? Its answers are no longer counted.') && onChange(quiz.filter((q) => q.id !== question.id))}
+          />
+        ))}
+      </ol>
+      {quiz.length < MAX_QUESTIONS && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => onChange([...quiz, { id: nextQuestionId(quiz), ask: '', choices: ['', ''], answer: 0 }])}>
+            <Plus className="size-3.5" /> Add a question
+          </Button>
+          {output.scene.cues.length > 0 && (
+            <Button size="sm" variant="ghost" onClick={write} disabled={writing} title="Uses a small part of a lesson credit">
+              {writing ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
+              {quiz.length === 0 ? 'Write questions with AI' : 'Write more with AI'}
+            </Button>
+          )}
+        </div>
+      )}
+    </section>
   )
 }
 
