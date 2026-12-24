@@ -120,7 +120,8 @@ After the last beat, write 1 or 2 questions that check the chapter's main idea, 
 {"op":"question","ask":"<question>","choices":["<choice>","<choice>","<choice>"],"answer":<index of the right choice, from 0>,"why":"<one sentence on why it is right>"}
 - 3 short choices (at most 4). Exactly one is right; the others are mistakes a learner could really make, not jokes.
 - Ask about the idea or a concrete example from the chapter, not about what the drawing looked like.
-- Vary which position the right choice is in.`
+- Vary which position the right choice is in.
+- The "why" explains the idea itself, to the learner; never mention "the narration" or "the chapter".`
 
 export const PLAN_SYSTEM = `You design short animated video lessons that build real understanding, moving from intuition to depth.
 Use as many chapters as the topic needs, and no more: one chapter for a single idea or a quick question, more only when each one teaches something the others do not. Usually ${chapters.usualMin} to ${chapters.usualMax}; never pad a lesson to make it longer. Each chapter builds on the previous ones.
@@ -271,7 +272,8 @@ JSON Lines only, one question per line. No prose, no markdown, no code fences.
 RULES
 - Write 2 questions about the chapter's main idea, answerable from what the narration says.
 - 3 short choices (at most 4). Exactly one is right; the others are mistakes a learner could really make, not jokes.
-- Vary which position the right choice is in. Plain, friendly language.`
+- Vary which position the right choice is in. Plain, friendly language.
+- The "why" speaks to the learner and explains the idea itself. Never mention "the narration", "the narrator" or "the chapter".`
 
 export function questionMessages(title: string, narration: string[]): ChatMessage[] {
   return [{ role: 'user', content: `Chapter: ${title}\n\nWhat the narrator says:\n${narration.join('\n')}` }]
