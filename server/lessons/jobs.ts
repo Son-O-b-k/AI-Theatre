@@ -160,9 +160,9 @@ export class Jobs {
     const used = own ? allowance.ownKeyTokensUsed : allowance.tokensUsed
     const left = allowed === null ? Infinity : (allowed - used) / LESSON_TOKENS
     if (left < NEEDS[request.mode]) {
-      const what = request.mode === 'teach' ? 'A new lesson needs about 1 lesson' : 'This needs about a quarter of a lesson'
-      const of = own ? 'of your monthly lessons with your own key' : 'of your monthly allowance'
-      throw new JobError(`${what} ${of}, and ${Math.max(0, left).toFixed(1)} is left. Upgrade for more.`, 402)
+      const what = request.mode === 'teach' ? 'A new lesson needs 1 credit' : 'This needs about a quarter of a credit'
+      const of = own ? 'of your monthly credits with your own key' : 'of your monthly lesson credits'
+      throw new JobError(`${what} ${of}, and ${Math.max(0, left).toFixed(1)} is left. Credits start again on the 1st, or upgrade for more.`, 402)
     }
 
     // Other languages and premium voices are Pro features; other languages need a premium voice.
