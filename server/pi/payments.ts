@@ -214,10 +214,10 @@ export interface PiPaymentView {
   who: string
   workspaceId: string
   workspace: string
-  /** What it bought: a plan for a period, or else a pack of credits. */
+  /** What it bought: a plan for a period, or else a pack of this many lesson credits. */
   plan: PlanId | null
   interval: Interval | null
-  pack: PackId | null
+  credits: number | null
   amount: number
   status: PaymentRow['status']
   txid: string | null
@@ -246,7 +246,7 @@ export async function paymentsForAdmin(db: Db, status: PaymentRow['status'] | nu
     workspace: r.name,
     plan: r.plan,
     interval: r.interval,
-    pack: r.pack,
+    credits: r.pack ? CREDIT_PACKS[r.pack].lessons : null,
     amount: Number(r.amount),
     status: r.status,
     txid: r.txid,
