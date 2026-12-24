@@ -42,7 +42,7 @@ export const LESSON_TOKENS = 20_000
 
 /** How lesson credits work, in the words the plan windows show. Keep it in step with NEEDS in server/lessons/jobs.ts. */
 export const CREDITS_EXPLAINED =
-  'One credit makes a new lesson. Adding or changing a chapter uses about a quarter of one. Watching, sharing and replaying lessons uses none. Credits start again on the 1st of each month.'
+  'Credits pay for what the AI writes, counted as it is used. A new lesson uses about 1 credit; adding or changing a chapter about ¼; writing questions with AI a small part of one. Editing yourself, copying chapters, watching, sharing and answering questions are free. Your plan\'s credits start again on the 1st; extra credits are kept until used.'
 
 // The Pi edition sells lessons for Pi only, so no plan brings its own (separately paid) AI key.
 const FREE: Feature[] = ['shareLinks']
