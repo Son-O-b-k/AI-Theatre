@@ -17,7 +17,12 @@ export interface PlayerEvents {
   onTime(seconds: number): void
   /** Playback reached the end (and the last sentence finished). */
   onEnded(): void
+  /** Step by step: playback stopped at the end of step `index` (a narration line and its drawing). */
+  onStepEnd?(index: number): void
 }
+
+/** Seeking to a step lands this far before its line, so the line is said again. */
+const BEFORE_STEP = 0.05
 
 export class Player {
   private cues: Cue[] = []
@@ -30,6 +35,12 @@ export class Player {
   /** Recordings by URL, loaded ahead so each line starts on time. */
   private clips = new Map<string, HTMLAudioElement>()
   private narrate = true
+  /** Pause at the end of every step, until the viewer plays on. */
+  private stepByStep = false
+  /** The step it paused before, so playing on says that line instead of pausing again. */
+  private heldBefore: number | null = null
+  /** Light mode: no recordings are downloaded; the browser reads the lines. */
+  private light = false
   /** The viewer's playback speed (0.75x to 1.25x): the timeline, the recordings and the browser voice all follow it. */
   private rate = 1
   /** The lesson's own pace for the browser voice (slower for someone new); recordings already have it. */
@@ -57,10 +68,72 @@ export class Player {
   /** Cues must be sorted by time (finalizeScene does this). */
   setCues(cues: Cue[]): void {
     this.cues = cues
-    for (const { audio: url } of cues) {
-      if (url && !this.clips.has(url)) this.clips.set(url, Object.assign(new Audio(url), { preload: 'auto', playbackRate: this.rate }))
+    if (!this.light) {
+      for (const { audio: url } of cues) {
+        if (url && !this.clips.has(url)) this.clips.set(url, Object.assign(new Audio(url), { preload: 'auto', playbackRate: this.rate }))
+      }
     }
     this.seekCue(this.sequence.position)
+  }
+
+  /** Steps: one per narration line, from its time to the next line's. */
+  get steps(): number {
+    return this.cues.length
+  }
+
+  /** The step being shown, or null before the first. */
+  get step(): number | null {
+    return this.nextCue > 0 ? this.nextCue - 1 : null
+  }
+
+  get isPlaying(): boolean {
+    return this.playing
+  }
+
+  /** Stop at the end of each step, so a learner can take it in or replay it. */
+  setStepByStep(on: boolean): void {
+    this.stepByStep = on
+    this.heldBefore = null
+  }
+
+  /**
+   * Light mode, for slow or costly connections: recordings are not downloaded (the browser's own
+   * voice reads each line instead), and those already loading are dropped.
+   */
+  setLight(on: boolean): void {
+    if (on === this.light) return
+    this.light = on
+    this.stopSpeech()
+    if (on) {
+      for (const clip of this.clips.values()) clip.removeAttribute('src')
+      this.clips.clear()
+    } else this.setCues(this.cues)
+  }
+
+  /** Plays step `index` from its start. Returns false when there is no such step. */
+  playStep(index: number): boolean {
+    const cue = this.cues[index]
+    if (!cue) return false
+    this.seek(Math.max(0, cue.t - BEFORE_STEP))
+    this.heldBefore = index // step by step: say this line, don't stop before it
+    this.play()
+    return true
+  }
+
+  /** Plays the step being shown again, from its start. */
+  replayStep(): void {
+    this.playStep(this.step ?? 0)
+  }
+
+  /** The step before the one shown (Replay plays this one again). False at the first step. */
+  previousStep(): boolean {
+    const current = this.step
+    return current !== null && current > 0 && this.playStep(current - 1)
+  }
+
+  /** The next step. False at the last one. */
+  nextStep(): boolean {
+    return this.playStep(this.step === null ? 0 : this.step + 1)
   }
 
   /** Plays faster or slower from here on. */
@@ -122,6 +195,7 @@ export class Player {
     const target = Math.min(Math.max(0, seconds), this.duration)
     this.sequence.position = target
     this.lastPosition = target
+    this.heldBefore = null
     this.seekCue(target)
     if (wasPlaying) this.play()
   }
@@ -164,6 +238,17 @@ export class Player {
       this.sequence.pause()
       return
     }
+    // Step by step: the previous step has been said and drawn; wait here for the viewer.
+    if (this.stepByStep && this.nextCue > 0 && this.heldBefore !== this.nextCue) {
+      const ended = this.nextCue - 1
+      this.heldBefore = this.nextCue
+      this.pause()
+      this.sequence.position = Math.max(0, cue.t - BEFORE_STEP)
+      this.lastPosition = this.sequence.position
+      this.events.onStepEnd?.(ended)
+      return
+    }
+    this.heldBefore = null
     this.say(this.nextCue++)
   }
 

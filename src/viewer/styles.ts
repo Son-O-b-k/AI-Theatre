@@ -23,5 +23,11 @@ export const VIEWER_CSS = `
 .atv-time { font-size: 12px; opacity: 0.7; font-variant-numeric: tabular-nums; padding: 0 6px; }
 .atv-track { flex: 1; min-width: 80px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.15); cursor: pointer; position: relative; }
 .atv-fill { height: 100%; width: 0; border-radius: 3px; background: #c8402a; }
-@media (max-width: 560px) { .atv-title { display: none; } .atv-track { order: -1; flex-basis: 100%; margin: 4px 4px 6px; } }
+.atv-tick { position: absolute; top: -2px; width: 2px; height: 10px; margin-left: -1px; border-radius: 1px; background: rgba(255, 255, 255, 0.35); pointer-events: none; }
+.atv-tick-on { background: rgba(255, 255, 255, 0.8); }
+@media (max-width: 560px) {
+  .atv-title { display: none; } .atv-track { order: -1; flex-basis: 100%; margin: 4px 4px 6px; }
+  .atv-bar { gap: 2px; justify-content: space-between; } .atv-button { width: 32px; height: 36px; } .atv-time { display: none; }
+}
+@media (max-width: 400px) { .atv-full { display: none; } }
 `
